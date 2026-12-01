@@ -202,7 +202,7 @@ export default function Navbar() {
                   <span className="home-user-avatar" aria-hidden="true">
                     {initial}
                   </span>
-                  <span className="home-user-name">{displayName}</span>
+                  {/* <span className="home-user-name">{displayName}</span> */}
                   <svg
                     className={`home-user-chevron ${dropdownOpen ? 'home-user-chevron--open' : ''}`}
                     viewBox="0 0 24 24"

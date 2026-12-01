@@ -9,6 +9,18 @@
   gap: 24px;
 }
 
+// Trang nội dung đặt trực tiếp trong MainLayout (hồ sơ, giỏ hàng, kết quả
+// thanh toán…) — căn giữa theo chiều ngang và tạo khoảng đệm quanh nội dung.
+.main-content > .page {
+  align-self: center;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+
+  @include respond(sm) {
+    padding: 24px 16px 40px;
+  }
+}
+
 .page__header {
   h1 {
     margin-bottom: 4px;

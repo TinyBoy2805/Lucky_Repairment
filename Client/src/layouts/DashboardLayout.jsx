@@ -33,7 +33,7 @@ export default function DashboardLayout({ roleLabel, children, sidebar }) {
 
         <Link
           to="/"
-          className="btn btn--outline btn--sm"
+          className="btn btn--outline btn--sm dashboard__home-link"
           style={{ textDecoration: 'none', marginLeft: 12 }}
         >
           Trang chủ
