@@ -12,9 +12,8 @@ import {
 
 const router = Router()
 
-// Callback công khai — cổng thanh toán gọi về không kèm token người dùng
+// IPN callback công khai (MoMo gọi server → server). Chỉ nhận POST và phải có chữ ký hợp lệ.
 router.post('/momo/callback', moMoCallback)
-router.get('/momo/callback', moMoCallback)
 
 router.use(requireAuth)
 

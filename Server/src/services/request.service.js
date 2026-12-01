@@ -9,6 +9,7 @@ import {
 } from '../utils/list-query.js'
 import { deriveCategoryFromDevice } from './label.service.js'
 import { enqueueLabelJob } from './label-queue.service.js'
+import { findRepairService } from './repair-service.service.js'
 
 // Các trạng thái hợp lệ của 1 yêu cầu sửa chữa
 export const REQUEST_STATUSES = ['pending', 'assigned', 'in_progress', 'done']
@@ -103,14 +104,21 @@ export async function createRequest(customer, input = {}) {
   }
 
   const serviceId = norm(input.serviceId)
-  const serviceName = norm(input.serviceName)
+  const service = serviceId ? await findRepairService(serviceId) : null
+  if (serviceId && !service) {
+    throw badRequest('Dịch vụ sửa chữa không tồn tại hoặc đã ngừng cung cấp.')
+  }
+  const serviceName = norm(input.serviceName) || norm(service?.title) || ''
   const device = norm(input.device) || serviceName || 'Sửa chữa điện nước'
   const issue = norm(input.issue)
   const address = norm(input.address)
   const phone = norm(input.phone || customer.phone || '')
   const appointmentDate = norm(input.appointmentDate)
   const appointmentTime = norm(input.appointmentTime)
-  const estimatedPrice = input.estimatedPrice ? Number(input.estimatedPrice) : null
+  // Giá dự kiến lấy từ dịch vụ trên server; không tin estimatedPrice do client gửi.
+  const estimatedPrice = service
+    ? Math.max(0, Number(service.startingPrice) || 0)
+    : null
   const notes = norm(input.notes)
 
   if (!device) throw badRequest('Vui lòng nhập loại thiết bị hoặc dịch vụ.')

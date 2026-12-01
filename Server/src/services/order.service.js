@@ -1,5 +1,15 @@
 import { db } from '../config/firebase.js'
 import { badRequest, conflict, forbidden, notFound } from '../utils/http-error.js'
+import { findRepairService } from './repair-service.service.js'
+import {
+  awardPoints,
+  MAX_REDEEM_PERCENT,
+  recordRedeemLog,
+  refundPoints,
+  reservePoints,
+  restorePoints,
+  VND_PER_POINT,
+} from './loyalty.service.js'
 
 // Phí kiểm tra giữ lại khi hủy đơn sau khi thợ đã đến (VNĐ)
 export const INSPECTION_FEE = 60000
@@ -13,10 +23,16 @@ const orderRef = (id) => ordersRef().child(id)
 
 const norm = (value) => String(value ?? '').trim()
 
-const validateDiscount = (discount) => {
-  const d = Number(discount)
-  if (!Number.isFinite(d)) return false
-  return d >= 0 && d <= 100 // Phần trăm giảm giá từ 0-100%
+// Số lượng tối đa cho 1 dòng đơn (dịch vụ sửa chữa thường đặt 1 lần)
+const MAX_ITEM_QUANTITY = 20
+// Số dòng tối đa trong 1 đơn — chặn payload lớn gây quét Firestore nhiều lần
+const MAX_ITEM_LINES = 20
+
+/** Chuẩn hóa số lượng: số nguyên trong khoảng 1..MAX_ITEM_QUANTITY. */
+const normalizeQuantity = (value) => {
+  const quantity = Math.trunc(Number(value))
+  if (!Number.isFinite(quantity) || quantity < 1) return 1
+  return Math.min(quantity, MAX_ITEM_QUANTITY)
 }
 
 // Mã khuyến mãi hợp lệ (đồng bộ với Client/src/lib/promo.js)
@@ -49,75 +65,90 @@ export async function createOrder(customer, input = {}) {
     throw badRequest(`Phương thức thanh toán không hợp lệ. Chỉ chấp nhận: ${validMethods.join(', ')}.`)
   }
 
+  // Khách vãng lai không thể thanh toán điện tử (không có tài khoản để đối soát/hoàn tiền).
+  if (paymentMethod !== 'cod' && (!customer?.uid || customer.uid === 'guest')) {
+    throw badRequest('Vui lòng đăng nhập để thanh toán trực tuyến, hoặc chọn COD.')
+  }
+
   if (!receiverName) throw badRequest('Vui lòng nhập họ tên người nhận.')
   if (!phone) throw badRequest('Vui lòng nhập số điện thoại người nhận.')
   if (!address) throw badRequest('Vui lòng nhập địa chỉ nhận hàng/lắp đặt.')
 
   const rawItems = Array.isArray(input.items) ? input.items : []
-  if (rawItems.length === 0) throw badRequest('Đơn hàng không có sản phẩm nào.')
+  if (rawItems.length === 0) throw badRequest('Đơn hàng không có dịch vụ nào.')
+  if (rawItems.length > MAX_ITEM_LINES) {
+    throw badRequest(`Đơn hàng tối đa ${MAX_ITEM_LINES} dòng dịch vụ.`)
+  }
 
-  // 1. Tính tổng tiền trước (tránh dùng biến trước khi khởi tạo)
+  // Gộp các dòng trùng dịch vụ để không thể "nhân bản" dòng đơn.
+  const quantities = new Map()
+  for (const rawItem of rawItems) {
+    const serviceId = norm(rawItem?.productId)
+    if (!serviceId) throw badRequest('Mỗi dòng đơn phải có mã dịch vụ sửa chữa.')
+    const quantity = normalizeQuantity(rawItem?.quantity)
+    quantities.set(
+      serviceId,
+      Math.min(MAX_ITEM_QUANTITY, (quantities.get(serviceId) || 0) + quantity),
+    )
+  }
+
+  // 1. Giá và tên dịch vụ LUÔN lấy từ Firestore — không tin price/name do client gửi.
+  const serviceEntries = await Promise.all(
+    [...quantities.keys()].map(async (serviceId) => {
+      const service = await findRepairService(serviceId)
+      if (!service) {
+        throw notFound(`Dịch vụ "${serviceId}" không tồn tại hoặc đã ngừng cung cấp.`)
+      }
+      return [serviceId, service]
+    }),
+  )
+
+  const items = []
   let totalAmount = 0
-  const items = rawItems.map((item) => {
-    const qty = Math.max(1, Number(item.quantity) || 1)
-    const price = Number(item.price) || 0
-    const includeInstallation = Boolean(item.includeInstallation)
-    const installationFee = includeInstallation ? (Number(item.installationFee) || 0) : 0
-    const subtotal = (price * qty) + (installationFee * qty)
+
+  for (const [serviceId, service] of serviceEntries) {
+    const quantity = quantities.get(serviceId) || 1
+    const price = Math.max(0, Number(service.startingPrice) || 0)
+    const subtotal = price * quantity
     totalAmount += subtotal
 
-    return {
-      productId: norm(item.productId),
-      productName: norm(item.productName),
-      productImage: norm(item.productImage),
-      category: norm(item.category),
-      brand: norm(item.brand),
+    items.push({
+      productId: serviceId,
+      productName: norm(service.title || service.name) || 'Dịch vụ sửa chữa',
+      productImage: norm(service.image),
+      category: norm(service.category) || 'other',
       price,
-      quantity: qty,
-      includeInstallation,
-      installationFee,
+      quantity,
       subtotal,
-    }
-  })
+    })
+  }
 
-  // 2. Áp mã khuyến mãi (hỗ trợ cả % và số tiền cố định).
-  // Mã hợp lệ được máy chủ tự tính (nguồn xác thực) để không phụ thuộc số tiền client gửi.
+  // 2. Mã khuyến mãi: chỉ chấp nhận mã có trong danh sách và server tự tính tiền giảm.
+  //    discountAmount/discount do client gửi bị bỏ qua hoàn toàn.
   const promo = norm(input.promo || input.promoCode).toUpperCase()
   let discountAmount = 0
 
   if (promo) {
     const promoDiscount = computePromoDiscount(promo, totalAmount)
-    if (promoDiscount !== null) {
-      discountAmount = promoDiscount
-    } else if (
-      input.discountAmount !== undefined &&
-      input.discountAmount !== null &&
-      input.discountAmount !== ''
-    ) {
-      discountAmount = Math.max(0, Number(input.discountAmount) || 0)
-    } else if (validateDiscount(input.discount)) {
-      discountAmount = Math.round((totalAmount * Number(input.discount)) / 100)
+    if (promoDiscount === null) {
+      throw badRequest('Mã khuyến mãi không hợp lệ.')
     }
-    if (discountAmount > totalAmount) discountAmount = totalAmount
+    discountAmount = Math.min(totalAmount, promoDiscount)
   }
 
-  // 3. Quy đổi điểm thưởng nếu khách hàng chọn dùng điểm
+  // 3. Quy đổi điểm thưởng: tính trên số tiền còn lại SAU giảm giá,
+  //    và trừ điểm TRƯỚC khi tạo đơn để không thể tạo đơn "giảm giá khống".
+  const payableBeforePoints = Math.max(0, totalAmount - discountAmount)
+  let pointsToUse = 0
   let pointsDiscount = 0
-  let pointsRedeemed = 0
-  const requestedPoints = Number(input.pointsToRedeem) || 0
+  const requestedPoints = Math.trunc(Number(input.pointsToRedeem)) || 0
+
   if (requestedPoints > 0 && customer?.uid && customer.uid !== 'guest') {
-    try {
-      const { redeemPoints, MAX_REDEEM_PERCENT, VND_PER_POINT } = await import('./loyalty.service.js')
-      const maxAllowedPoints = Math.floor((totalAmount * (MAX_REDEEM_PERCENT || 0.3)) / (VND_PER_POINT || 1000))
-      const pointsToUse = Math.min(requestedPoints, maxAllowedPoints)
-      if (pointsToUse > 0) {
-        const redeemRes = await redeemPoints(customer.uid, pointsToUse)
-        pointsRedeemed = redeemRes.pointsUsed
-        pointsDiscount = redeemRes.discountAmount
-      }
-    } catch (e) {
-      console.warn('[loyalty] Lỗi trừ điểm thưởng khi tạo đơn:', e.message)
-    }
+    const maxAllowedPoints = Math.floor(
+      (payableBeforePoints * MAX_REDEEM_PERCENT) / VND_PER_POINT,
+    )
+    pointsToUse = Math.max(0, Math.min(requestedPoints, maxAllowedPoints))
+    pointsDiscount = pointsToUse * VND_PER_POINT
   }
 
   const finalAmount = Math.max(0, totalAmount - discountAmount - pointsDiscount)
@@ -133,7 +164,7 @@ export async function createOrder(customer, input = {}) {
     items,
     totalAmount,
     discountAmount,
-    pointsRedeemed,
+    pointsRedeemed: pointsToUse,
     pointsDiscount,
     finalAmount,
     paymentMethod,
@@ -143,7 +174,32 @@ export async function createOrder(customer, input = {}) {
     updatedAt: now,
   }
 
-  const ref = await ordersRef().push(orderData)
+  // Trừ điểm trước; nếu tạo đơn thất bại thì hoàn lại điểm đã trừ.
+  if (pointsToUse > 0) {
+    await reservePoints(customer.uid, pointsToUse)
+  }
+
+  let ref
+  try {
+    ref = await ordersRef().push(orderData)
+  } catch (error) {
+    if (pointsToUse > 0) {
+      await restorePoints(customer.uid, pointsToUse, null).catch((restoreError) =>
+        console.error(
+          '[loyalty] Không hoàn được điểm sau khi tạo đơn thất bại:',
+          restoreError.message,
+        ),
+      )
+    }
+    throw error
+  }
+
+  // Ghi log quy đổi điểm sau khi đã có mã đơn (chỉ để tra soát).
+  if (pointsToUse > 0) {
+    await recordRedeemLog(customer.uid, pointsToUse, ref.key).catch((error) =>
+      console.warn('[loyalty] Không ghi được log quy đổi điểm:', error.message),
+    )
+  }
 
   // Tính điểm thưởng dự kiến nhận được sau khi đơn hoàn thành
   const pointsToEarn = Math.floor(finalAmount / 10000)
@@ -203,21 +259,55 @@ export async function getOrderForViewer(id, viewer) {
   return order
 }
 
+// Luồng trạng thái hợp lệ của đơn dịch vụ.
+// - pending → delivering: đơn COD được thợ nhận việc.
+// - payment_verified/confirmed → delivering: đơn đã thanh toán được thợ nhận việc.
+// - delivering → completed: chỉ khi thợ đã nhận việc.
+// Huỷ đơn phải đi qua cancelOrder() để tính hoàn tiền/hoàn điểm.
+export const ORDER_TRANSITIONS = {
+  pending: ['payment_verified', 'confirmed', 'delivering'],
+  payment_verified: ['confirmed', 'delivering'],
+  confirmed: ['delivering'],
+  delivering: ['completed'],
+  completed: [],
+  cancelled: [],
+}
+
 /**
  * Cập nhật trạng thái đơn hàng (admin hoặc thợ)
  * Flow: pending → payment_verified → confirmed → delivering → completed
- *        pending (COD chưa trả) → cancelled
+ *        pending (COD chưa trả) → delivering → completed
  */
 export async function updateOrderStatus(id, status, actor) {
   if (!ORDER_STATUSES.includes(status)) {
     throw badRequest(`Trạng thái không hợp lệ. Chỉ chấp nhận: ${ORDER_STATUSES.join(', ')}`)
   }
+  if (status === 'cancelled') {
+    throw badRequest('Vui lòng dùng chức năng hủy đơn để tính hoàn tiền và hoàn điểm.')
+  }
 
   const existing = await getOrder(id)
 
-  // Thợ chỉ được cập nhật đơn của mình hoặc đơn chưa có ai nhận
+  if (existing.status === status) {
+    throw conflict(`Đơn hàng đã ở trạng thái "${status}".`)
+  }
+
+  const allowedNext = ORDER_TRANSITIONS[existing.status] || []
+  if (!allowedNext.includes(status)) {
+    throw conflict(`Không thể chuyển đơn từ "${existing.status}" sang "${status}".`)
+  }
+
   if (actor?.role === 'repairman') {
-    assertCanAccessOrder(existing, actor)
+    // Thợ chỉ được nhận việc hoặc hoàn thành đơn mình phụ trách.
+    if (status === 'delivering') {
+      assertCanAccessOrder(existing, actor)
+    } else if (status === 'completed') {
+      if (existing.repairmanUid !== actor.uid) {
+        throw forbidden('Chỉ thợ phụ trách đơn mới được đánh dấu hoàn thành.')
+      }
+    } else {
+      throw forbidden('Thợ chỉ được nhận việc (delivering) hoặc hoàn thành (completed) đơn hàng.')
+    }
   }
 
   const patch = { status, updatedAt: Date.now() }
@@ -228,19 +318,11 @@ export async function updateOrderStatus(id, status, actor) {
     patch.repairmanName = actor.displayName || actor.email || 'Thợ kỹ thuật'
   }
 
-  // Nếu thanh toán thành công (MoMo/Stripe) và status đang ở pending,
-  // tự động chuyển sang payment_verified rồi confirmed
-  if (status === 'payment_verified' && existing.paymentMethod !== 'cod') {
-    // Đã có payment rồi, chuyển sang confirmed
-    patch.status = 'confirmed'
-  }
-
   await orderRef(id).update(patch)
 
   // Tích điểm cho khách hàng khi đơn hoàn thành
   if (status === 'completed') {
     try {
-      const { awardPoints } = await import('./loyalty.service.js')
       await awardPoints(existing.customerUid, id, existing.finalAmount ?? existing.totalAmount)
     } catch (e) {
       console.warn('[loyalty] Lỗi tích điểm:', e.message)
@@ -258,7 +340,11 @@ export async function updateOrderStatus(id, status, actor) {
  */
 export async function cancelOrder(id, actor) {
   const existing = await getOrder(id)
-  // Kiểm tra quyền hủy: admin hủy được, thợ chỉ hủy đơn của mình, khách chỉ hủy đơn của mình
+
+  // Quyền hủy: admin hủy mọi đơn; thợ chỉ hủy đơn mình phụ trách; khách chỉ hủy đơn của mình.
+  if (actor?.role === 'repairman' && existing.repairmanUid !== actor.uid) {
+    throw forbidden('Thợ chỉ được hủy đơn mình đang phụ trách.')
+  }
   assertCanAccessOrder(existing, actor)
 
   if (existing.status === 'cancelled') {
@@ -269,36 +355,52 @@ export async function cancelOrder(id, actor) {
   }
 
   const now = Date.now()
-  const paidAmount = Number(existing.finalAmount ?? existing.totalAmount) || 0
 
   let refundAmount = 0
   let inspectionFee = 0
   let message = ''
+  let blocked = false
 
-  if (BEFORE_TECHNICIAN_ARRIVES.includes(existing.status)) {
-    // Thợ chưa đến → hoàn 100%
-    refundAmount = paidAmount
-    message = `Đơn hàng đã được hủy trước khi thợ đến. Hoàn trả 100%: ${refundAmount.toLocaleString('vi-VN')} VNĐ.`
-  } else {
-    // Thợ đã đến → giữ phí kiểm tra
-    inspectionFee = Math.min(INSPECTION_FEE, paidAmount)
-    refundAmount = Math.max(0, paidAmount - inspectionFee)
-    message = `Đơn hàng đã bị hủy sau khi thợ đến. Giữ lại phí kiểm tra ${inspectionFee.toLocaleString('vi-VN')} VNĐ. Hoàn trả: ${refundAmount.toLocaleString('vi-VN')} VNĐ.`
-  }
+  // Cập nhật trạng thái atomically: 2 request hủy song song không thể hoàn tiền/điểm 2 lần.
+  const result = await orderRef(id).transaction((data) => {
+    if (!data || data.status === 'cancelled' || data.status === 'completed') {
+      // Trả nguyên trạng để Firebase retry với dữ liệu server thật
+      // (callback đầu tiên có thể chạy với cache rỗng/null).
+      blocked = true
+      return data ?? null
+    }
 
-  await orderRef(id).update({
-    status: 'cancelled',
-    updatedAt: now,
-    cancelledAt: now,
-    cancelledBy: actor?.uid || 'system',
-    refundAmount,
-    inspectionFee,
-    refundMessage: message,
+    blocked = false
+    const paidAmount = Number(data.finalAmount ?? data.totalAmount) || 0
+
+    if (BEFORE_TECHNICIAN_ARRIVES.includes(data.status)) {
+      refundAmount = paidAmount
+      inspectionFee = 0
+      message = `Đơn hàng đã được hủy trước khi thợ đến. Hoàn trả 100%: ${refundAmount.toLocaleString('vi-VN')} VNĐ.`
+    } else {
+      inspectionFee = Math.min(INSPECTION_FEE, paidAmount)
+      refundAmount = Math.max(0, paidAmount - inspectionFee)
+      message = `Đơn hàng đã bị hủy sau khi thợ đến. Giữ lại phí kiểm tra ${inspectionFee.toLocaleString('vi-VN')} VNĐ. Hoàn trả: ${refundAmount.toLocaleString('vi-VN')} VNĐ.`
+    }
+
+    return {
+      ...data,
+      status: 'cancelled',
+      updatedAt: now,
+      cancelledAt: now,
+      cancelledBy: actor?.uid || 'system',
+      refundAmount,
+      inspectionFee,
+      refundMessage: message,
+    }
   })
+
+  if (!result.committed || blocked) {
+    throw conflict('Đơn hàng đã được hủy hoặc hoàn thành trước đó.')
+  }
 
   // Hoàn điểm nếu đơn đã được tích điểm
   try {
-    const { refundPoints } = await import('./loyalty.service.js')
     await refundPoints(existing.customerUid, id)
   } catch (e) {
     console.warn('[loyalty] Lỗi hoàn điểm:', e.message)

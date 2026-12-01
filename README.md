@@ -134,6 +134,22 @@ npm run dev
 | `GET` | `/api/users` | admin | Danh sách người dùng |
 | `PATCH` | `/api/users/:uid/role` | admin | Đổi vai trò người dùng |
 
+## Thanh toán (tùy chọn)
+
+Số tiền thanh toán **luôn lấy từ đơn hàng đã lưu trên server** — client không thể tự đặt giá.
+
+- **MoMo**: điền `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` (và tùy chọn `MOMO_ENDPOINT`, `MOMO_REDIRECT_URL`, `MOMO_IPN_URL`) trong `Server/.env`.
+  - Để trống cả 3 khóa → server chạy **chế độ mô phỏng**, không gọi cổng thật (production sẽ trả 503 thay vì mô phỏng).
+  - IPN callback: `POST /api/payments/momo/callback` — bắt buộc chữ ký HMAC-SHA256 hợp lệ và đúng số tiền.
+  - Mỗi đơn chỉ có 1 giao dịch đang mở: gọi lại sẽ dùng lại giao dịch cũ, không tạo trùng.
+  - Đơn đã hủy mà vẫn nhận tiền → giao dịch được đánh dấu `refund_required` để hoàn tiền.
+- **Stripe**: điền `STRIPE_SECRET_KEY` (và `npm install stripe` trong `Server/`). Trống → mô phỏng.
+- **Ví**: `POST /api/wallet/deposit` chỉ admin được gọi; người dùng tự rút số dư của mình.
+  - Nạp/rút dùng transaction nên không thể rút trùng khi gửi nhiều request song song.
+- **Trạng thái đơn**: chỉ chuyển theo luồng `pending → payment_verified → confirmed → delivering → completed`.
+  - Thợ chỉ được nhận việc (`delivering`) và hoàn thành (`completed`) đơn mình phụ trách.
+  - Hủy đơn phải đi qua `PATCH /api/orders/:id/cancel` để tính hoàn tiền/hoàn điểm.
+
 ## Bảo mật — đọc kỹ trước khi push
 
 - **Không bao giờ commit** `Server/.env` và `Server/serviceAccountKey.json` → đã bỏ qua trong `.gitignore`.

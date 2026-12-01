@@ -420,9 +420,12 @@ export async function listRepairServices({ category, search, sort, ownerUid, act
     list.sort((a, b) => (Number(b.startingPrice) || 0) - (Number(a.startingPrice) || 0))
   } else if (sort === 'sales') {
     const sales = salesByProduct(await readOrders())
+    list = list.map((service) => ({
+      ...service,
+      salesCount: sales[service.id] || 0,
+    }))
     list.sort(
-      (a, b) =>
-        (sales[b.id] || 0) - (sales[a.id] || 0) || (a.id || '').localeCompare(b.id || ''),
+      (a, b) => b.salesCount - a.salesCount || (a.id || '').localeCompare(b.id || ''),
     )
   } else if (!semanticRanked) {
     const initialOrder = INITIAL_SERVICES.map((s) => s.id)
@@ -435,6 +438,20 @@ export async function listRepairServices({ category, search, sort, ownerUid, act
   }
 
   return list
+}
+
+/**
+ * Đọc 1 dịch vụ theo ID nhưng KHÔNG tự seed dữ liệu mẫu.
+ * Dùng cho luồng cần tra giá phía server (tạo đơn hàng) để tránh quét/seed
+ * collection khi client gửi mã dịch vụ không tồn tại.
+ */
+export async function findRepairService(id) {
+  if (!id || typeof id !== 'string') return null
+  // Chặn id rỗng/ký tự không hợp lệ cho Firestore doc id (tránh 500).
+  if (id.length > 200 || id.includes('/') || id === '.' || id === '..') return null
+  const doc = await servicesCol().doc(id).get()
+  if (!doc.exists) return null
+  return { id: doc.id, ...doc.data() }
 }
 
 /** Lấy chi tiết 1 dịch vụ từ Cloud Firestore theo ID */

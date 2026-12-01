@@ -26,7 +26,7 @@ router.patch('/:id', requireAuth, requireRole('admin', 'repairman'), update)
 // Hủy đơn hàng
 router.patch('/:id/cancel', requireAuth, cancel)
 
-// Xác thực/thanh toán đơn hàng
-router.post('/:id/pay', requireAuth, pay)
+// Xác nhận thanh toán COD — chỉ admin
+router.post('/:id/pay', requireAuth, requireRole('admin'), pay)
 
 export default router

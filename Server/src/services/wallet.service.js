@@ -1,5 +1,5 @@
 import { db } from '../config/firebase.js'
-import { badRequest, conflict } from '../utils/http-error.js'
+import { badRequest, conflict, notFound } from '../utils/http-error.js'
 import { matchesSearch, paginate, readListQuery, sortList } from '../utils/list-query.js'
 
 export const TRANSACTION_TYPES = [
@@ -61,30 +61,55 @@ async function recordTransaction(entry) {
   return { id: ref.key, ...entry }
 }
 
-async function saveWallet(wallet) {
-  await walletRef(wallet.uid).set(wallet)
-  return wallet
-}
+// UID Firebase Auth chỉ gồm chữ, số, gạch dưới/gạch ngang.
+const UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
-/** Nạp tiền vào ví. */
+/** Nạp tiền vào ví (chỉ admin gọi — xem wallet.routes.js). */
 export async function deposit(uid, input = {}) {
+  const targetUid = String(uid ?? '')
+  if (!UID_PATTERN.test(targetUid)) {
+    throw badRequest('Mã người dùng không hợp lệ.')
+  }
+
   const amount = toAmount(input.amount)
   if (!Number.isInteger(amount) || amount <= 0) {
     throw badRequest('Số tiền nạp không hợp lệ.')
   }
+  if (amount > 1_000_000_000) {
+    throw badRequest('Số tiền nạp vượt quá hạn mức cho phép (1.000.000.000 VNĐ).')
+  }
 
-  const wallet = await getWallet(uid)
-  wallet.balance = (wallet.balance ?? 0) + amount
-  wallet.updatedAt = Date.now()
-  await saveWallet(wallet)
+  const userSnapshot = await db.ref(`users/${targetUid}`).once('value')
+  if (!userSnapshot.exists()) {
+    throw notFound('Không tìm thấy người dùng để nạp tiền.')
+  }
+
+  // Cộng số dư atomically để không mất tiền khi có 2 lệnh nạp cùng lúc.
+  let wallet = null
+  await walletRef(targetUid).transaction((data) => {
+    const prev = data ?? { uid: targetUid, balance: 0 }
+    wallet = {
+      ...prev,
+      uid: targetUid,
+      balance: (Number(prev.balance) || 0) + amount,
+      updatedAt: Date.now(),
+    }
+    return wallet
+  })
+
+  if (!wallet) {
+    throw conflict('Không thể cập nhật ví, vui lòng thử lại.')
+  }
 
   const transaction = await recordTransaction({
-    uid,
+    uid: targetUid,
     type: 'deposit',
     amount,
     balanceAfter: wallet.balance,
     refId: null,
     status: 'success',
+    createdBy: input.createdBy ?? null,
+    note: String(input.note ?? '').trim(),
     createdAt: wallet.updatedAt,
   })
 
@@ -93,22 +118,49 @@ export async function deposit(uid, input = {}) {
 
 /** Rút tiền khỏi ví. */
 export async function withdraw(uid, input = {}) {
+  const targetUid = String(uid ?? '')
+  if (!UID_PATTERN.test(targetUid)) {
+    throw badRequest('Mã người dùng không hợp lệ.')
+  }
+
   const amount = toAmount(input.amount)
   if (!Number.isInteger(amount) || amount <= 0) {
     throw badRequest('Số tiền rút không hợp lệ.')
   }
 
-  const wallet = await getWallet(uid)
-  if ((wallet.balance ?? 0) < amount) {
-    throw conflict('Số dư ví không đủ để rút.')
+  // Trừ số dư atomically: kiểm tra số dư BÊN TRONG transaction để chặn rút trùng.
+  let wallet = null
+  let insufficient = false
+
+  const result = await walletRef(targetUid).transaction((data) => {
+    const prev = data ?? { uid: targetUid, balance: 0 }
+    const balance = Number(prev.balance) || 0
+    if (balance < amount) {
+      // Trả lại nguyên trạng thái để Firebase retry với dữ liệu server thật
+      // (callback đầu tiên có thể chạy với cache rỗng/null).
+      insufficient = true
+      return prev
+    }
+    insufficient = false
+    wallet = {
+      ...prev,
+      uid: targetUid,
+      balance: balance - amount,
+      updatedAt: Date.now(),
+    }
+    return wallet
+  })
+
+  if (!result.committed || insufficient || !wallet) {
+    throw conflict(
+      insufficient
+        ? 'Số dư ví không đủ để rút.'
+        : 'Không thể cập nhật ví, vui lòng thử lại.',
+    )
   }
 
-  wallet.balance -= amount
-  wallet.updatedAt = Date.now()
-  await saveWallet(wallet)
-
   const transaction = await recordTransaction({
-    uid,
+    uid: targetUid,
     type: 'withdraw',
     amount,
     balanceAfter: wallet.balance,

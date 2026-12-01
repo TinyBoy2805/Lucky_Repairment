@@ -73,48 +73,87 @@ export async function awardPoints(uid, orderId, finalAmount) {
 }
 
 /**
- * Dùng điểm khi đặt hàng.
- * - Validate pointsToUse là số nguyên dương.
- * - Kiểm tra số điểm hiện có >= pointsToUse.
+ * Trừ điểm atomically, KHÔNG ghi log (dùng khi cần trừ trước khi tạo đơn).
+ * - Kiểm tra số dư BÊN TRONG transaction để tránh 2 request song song tiêu âm điểm.
  * - Không được vượt quá 30% giá trị đơn hàng (validate ở tầng gọi).
- * - Dùng transaction() để trừ điểm an toàn.
  * Trả về { pointsUsed, discountAmount, remainingPoints }
  */
-export async function redeemPoints(uid, pointsToUse) {
-  // Validate đầu vào
+export async function reservePoints(uid, pointsToUse) {
   const pts = Number(pointsToUse)
   if (!Number.isInteger(pts) || pts <= 0) {
     throw badRequest('Số điểm quy đổi phải là số nguyên dương.')
   }
 
-  // Kiểm tra số dư điểm
-  const current = await getLoyaltyPoints(uid)
-  if (current.points < pts) {
-    throw conflict(`Điểm thưởng không đủ. Hiện có ${current.points} điểm, cần ${pts} điểm.`)
-  }
-
-  // Trừ điểm atomically
   let remainingPoints = 0
+  let currentPoints = 0
+  let insufficient = false
+
   await loyaltyRef(uid).transaction((data) => {
     const prev = data ?? { points: 0 }
-    remainingPoints = (prev.points ?? 0) - pts
+    currentPoints = Number(prev.points) || 0
+    if (currentPoints < pts) {
+      // Trả nguyên trạng để Firebase retry với dữ liệu server thật.
+      insufficient = true
+      return prev
+    }
+    insufficient = false
+    remainingPoints = currentPoints - pts
     return { points: remainingPoints, updatedAt: Date.now() }
   })
 
-  // Ghi log giao dịch điểm
-  await loyaltyLogsRef().push({
-    uid,
-    orderId: null,
-    type: 'redeem',
-    points: -pts,
-    createdAt: Date.now(),
-  })
+  if (insufficient) {
+    throw conflict(
+      `Điểm thưởng không đủ. Hiện có ${currentPoints} điểm, cần ${pts} điểm.`,
+    )
+  }
 
   return {
     pointsUsed: pts,
     discountAmount: pts * VND_PER_POINT,
     remainingPoints,
   }
+}
+
+/** Ghi log quy đổi điểm (sau khi đơn đã có id). */
+export async function recordRedeemLog(uid, pointsUsed, orderId = null) {
+  const pts = Number(pointsUsed)
+  if (!Number.isInteger(pts) || pts <= 0) return
+  await loyaltyLogsRef().push({
+    uid,
+    orderId: orderId || null,
+    type: 'redeem',
+    points: -pts,
+    createdAt: Date.now(),
+  })
+}
+
+/** Cộng trả điểm đã trừ (khi tạo đơn thất bại). */
+export async function restorePoints(uid, points, orderId = null, type = 'redeem_rollback') {
+  const pts = Number(points)
+  if (!Number.isInteger(pts) || pts <= 0) return
+
+  await loyaltyRef(uid).transaction((data) => {
+    const prev = data ?? { points: 0 }
+    return { points: (Number(prev.points) || 0) + pts, updatedAt: Date.now() }
+  })
+
+  await loyaltyLogsRef().push({
+    uid,
+    orderId: orderId || null,
+    type,
+    points: pts,
+    createdAt: Date.now(),
+  })
+}
+
+/**
+ * Dùng điểm khi đặt hàng.
+ * Trả về { pointsUsed, discountAmount, remainingPoints }
+ */
+export async function redeemPoints(uid, pointsToUse, orderId = null) {
+  const result = await reservePoints(uid, pointsToUse)
+  await recordRedeemLog(uid, result.pointsUsed, orderId)
+  return result
 }
 
 /**
