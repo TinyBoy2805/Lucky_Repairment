@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
 
-const CURRENT_YEAR = new Date().getFullYear()
-
 export default function Footer() {
   return (
     <footer id="contact" className="home-footer">
@@ -12,36 +10,59 @@ export default function Footer() {
             <Logo light />
           </div>
           <p className="home-footer__about">
-            Lucky Repairment — Nền tảng kết nối thợ sửa chữa điện nước chuyên nghiệp, uy tín hàng đầu tại nhà bạn. Phục vụ 24/7 tất cả các ngày trong tuần kể cả ngày Lễ, Tết.
+            Thợ điện nước có chứng chỉ, phục vụ tận nhà 24/7.
           </p>
-        </div>
-
-        <div className="home-footer__col">
-          <h4 className="home-footer__title">Dịch Vụ Sửa Chữa</h4>
-          <ul className="home-footer__links">
-            <li><Link to="/services/sua-chap-dien">Sửa chữa chập điện & mất điện</Link></li>
-            <li><Link to="/services/sua-may-bom-nuoc">Sửa chữa máy bơm nước</Link></li>
-            <li><Link to="/services/ro-ri-ong-nuoc">Dò tìm rò rỉ bục vỡ ống nước</Link></li>
-            <li><Link to="/services/thong-tac-cong-bon-cau">Thông tắc cống, bồn cầu, chậu rửa</Link></li>
-            <li><Link to="/services/thay-aptomat-o-cam">Thay aptomat, ổ cắm, công tắc</Link></li>
-            <li><Link to="/services/lap-binh-nong-lanh">Lắp & bảo dưỡng bình nóng lạnh</Link></li>
+          <ul className="home-footer__contact">
+            <li>
+              <i className="fa-solid fa-phone" aria-hidden="true" />
+              <a href="tel:19006868">1900 6868</a>
+            </li>
+            <li>
+              <i className="fa-solid fa-envelope" aria-hidden="true" />
+              <a href="mailto:hotro@luckyrepair.vn">hotro@luckyrepair.vn</a>
+            </li>
+            <li>
+              <i className="fa-solid fa-clock" aria-hidden="true" />
+              <span>24/7 kể cả ngày lễ</span>
+            </li>
           </ul>
         </div>
 
         <div className="home-footer__col">
-          <h4 className="home-footer__title">Liên Hệ & Hỗ Trợ</h4>
-          <ul className="home-footer__contact">
+          <h4 className="home-footer__title">Dịch vụ</h4>
+          <ul className="home-footer__links">
             <li>
-              <strong>Hotline:</strong> <a href="tel:19006868">1900 6868</a> (24/7)
+              <Link to="/services/sua-chap-dien">Sửa chập điện, mất điện</Link>
             </li>
             <li>
-              <strong>Email:</strong> <a href="mailto:hotro@luckyrepair.vn">hotro@luckyrepair.vn</a>
+              <Link to="/services/sua-may-bom-nuoc">Sửa máy bơm nước</Link>
             </li>
             <li>
-              <strong>Địa chỉ:</strong> Phủ sóng các quận huyện trên toàn quốc
+              <Link to="/services/ro-ri-ong-nuoc">Dò rò rỉ, bục vỡ ống nước</Link>
             </li>
             <li>
-              <strong>Thời gian làm việc:</strong> 24/7 kể cả ngày Lễ, Tết
+              <Link to="/services/thong-tac-cong-bon-cau">Thông tắc cống, bồn cầu</Link>
+            </li>
+            <li>
+              <Link to="/services/lap-binh-nong-lanh">Lắp bình nóng lạnh</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div className="home-footer__col">
+          <h4 className="home-footer__title">Hỗ trợ</h4>
+          <ul className="home-footer__links">
+            <li>
+              <a href="/#process">Quy trình</a>
+            </li>
+            <li>
+              <a href="/#pricing">Bảng giá</a>
+            </li>
+            <li>
+              <Link to="/assistant">Trợ lý AI</Link>
+            </li>
+            <li>
+              <a href="/#contact">Liên hệ</a>
             </li>
           </ul>
         </div>
@@ -49,7 +70,7 @@ export default function Footer() {
 
       <div className="home-footer__bottom">
         <div className="home-container">
-          <p>© {CURRENT_YEAR} Lucky Repairment. Bản quyền thuộc về Lucky Repairment.</p>
+          <p>© 2026 Lucky Repairment</p>
         </div>
       </div>
     </footer>

@@ -20,6 +20,22 @@ const RANGES = [
   { value: 'all', label: 'Tất cả' },
 ]
 
+const GRID = '#e7e5e4'
+const AXIS = '#78716c'
+
+const TOOLTIP = {
+  contentStyle: {
+    background: '#fff',
+    border: '1px solid #e7e5e4',
+    borderRadius: 8,
+    boxShadow: '0 1px 2px rgba(28, 25, 23, 0.06)',
+    fontSize: 12,
+    color: '#292524',
+  },
+  labelStyle: { color: '#1c1917', fontWeight: 600 },
+  itemStyle: { color: '#292524' },
+}
+
 /** Định dạng nhãn trục X: "2024-05-12" → "12/05", "2024-05" → "05/2024" */
 function formatLabel(label) {
   if (/^\d{4}-\d{2}$/.test(label)) {
@@ -68,16 +84,17 @@ export default function StatsColumnChart() {
   return (
     <section className="card">
       <div className="card__header">
-        <h2 className="card__title">Doanh thu theo thời gian</h2>
+        <h2 className="card__title">
+          <i className="fa-solid fa-chart-column" aria-hidden="true" />
+          Doanh thu theo thời gian
+        </h2>
         <div className="range-tabs">
           {RANGES.map((option) => (
             <button
               key={option.value}
               type="button"
-              className={`btn btn--sm ${
-                mode === 'preset' && range === option.value
-                  ? 'btn--primary'
-                  : 'btn--outline'
+              className={`range-tabs__item ${
+                mode === 'preset' && range === option.value ? 'is-active' : ''
               }`}
               onClick={() => {
                 setMode('preset')
@@ -89,7 +106,7 @@ export default function StatsColumnChart() {
           ))}
           <button
             type="button"
-            className={`btn btn--sm ${mode === 'custom' ? 'btn--primary' : 'btn--outline'}`}
+            className={`range-tabs__item ${mode === 'custom' ? 'is-active' : ''}`}
             onClick={() => setMode((current) => (current === 'custom' ? 'preset' : 'custom'))}
           >
             Tuỳ chọn
@@ -98,24 +115,22 @@ export default function StatsColumnChart() {
       </div>
 
       {mode === 'custom' && (
-        <div className="range-tabs range-tabs--sub" style={{ alignItems: 'center' }}>
-          <label style={{ fontSize: 13, color: '#475569' }}>
+        <div className="chart-range">
+          <label className="chart-range__field">
             Từ ngày
             <input
               className="admin-input"
               type="date"
-              style={{ marginLeft: 8 }}
               value={from}
               max={to || undefined}
               onChange={(event) => setFrom(event.target.value)}
             />
           </label>
-          <label style={{ fontSize: 13, color: '#475569' }}>
+          <label className="chart-range__field">
             Đến ngày
             <input
               className="admin-input"
               type="date"
-              style={{ marginLeft: 8 }}
               value={to}
               min={from || undefined}
               onChange={(event) => setTo(event.target.value)}
@@ -128,28 +143,38 @@ export default function StatsColumnChart() {
         <p className="alert alert--error">Ngày bắt đầu phải trước ngày kết thúc.</p>
       )}
       {mode === 'custom' && !customReady && !customInvalid && (
-        <p className="muted">Chọn cả ngày bắt đầu và ngày kết thúc để xem biểu đồ.</p>
+        <p className="chart-note">Chọn cả ngày bắt đầu và kết thúc để xem biểu đồ.</p>
       )}
 
-      {loading && <p className="muted">Đang tải dữ liệu…</p>}
+      {loading && <p className="chart-note">Đang tải dữ liệu…</p>}
       {!loading && error && <p className="alert alert--error">{error}</p>}
       {!loading && !error && rows.length === 0 && (
-        <p className="muted">Chưa có đơn hàng trong khoảng thời gian này.</p>
+        <p className="chart-note">Chưa có đơn hàng trong khoảng thời gian này.</p>
       )}
 
       {!loading && !error && rows.length > 0 && (
-        <div style={{ width: '100%', height: 320 }}>
+        <div className="chart-box">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 12 }} tickMargin={8} />
+              <CartesianGrid stroke={GRID} strokeDasharray="3 3" vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 12, fill: AXIS }}
+                tickMargin={8}
+                stroke={GRID}
+              />
               <YAxis
-                tick={{ fontSize: 12 }}
-                width={80}
+                tick={{ fontSize: 12, fill: AXIS }}
+                width={64}
+                stroke={GRID}
                 tickFormatter={(value) => `${Math.round(value / 1000)}k`}
               />
-              <Tooltip formatter={(value) => [fmtMoney(value), 'Doanh thu']} />
-              <Bar dataKey="revenue" name="Doanh thu" fill="#2563eb" radius={[4, 4, 0, 0]} />
+              <Tooltip
+                {...TOOLTIP}
+                cursor={{ fill: 'rgba(234, 88, 12, 0.07)' }}
+                formatter={(value) => [fmtMoney(value), 'Doanh thu']}
+              />
+              <Bar dataKey="revenue" name="Doanh thu" fill="#ea580c" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -103,7 +103,7 @@ export default function Register() {
     setVerifyNotice('')
     try {
       await resendVerificationEmail()
-      setResendNotice('Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư (kể cả mục Spam).')
+      setResendNotice('Đã gửi lại email xác nhận. Kiểm tra cả mục Spam.')
     } catch (error) {
       setVerifyNotice(authErrorMessage(error))
     } finally {
@@ -118,9 +118,7 @@ export default function Register() {
       if (verified) {
         navigate(returnTo, { replace: true })
       } else {
-        setVerifyNotice(
-          'Email chưa được xác nhận. Hãy mở hộp thư, bấm vào liên kết xác nhận rồi thử lại.',
-        )
+        setVerifyNotice('Email chưa xác nhận. Mở hộp thư, bấm liên kết rồi thử lại.')
       }
     } catch (error) {
       setVerifyNotice(authErrorMessage(error))
@@ -130,60 +128,48 @@ export default function Register() {
   if (pendingVerification) {
     return (
       <div className="verify-block">
+        <div className="verify-block__icon">
+          <i className="fa-solid fa-envelope-circle-check" aria-hidden="true" />
+        </div>
+
         <header className="auth__header">
           <h1>Xác nhận email</h1>
-          <p>Tài khoản của bạn đã được tạo thành công.</p>
+          <p>
+            Chúng tôi đã gửi liên kết xác nhận tới{' '}
+            <strong>{pendingVerification.email}</strong>.
+          </p>
         </header>
-
-        <div className="alert alert--success" role="status">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 4h16v16H4z" />
-            <path d="m22 6-10 7L2 6" />
-          </svg>
-          <span>
-            Chúng tôi đã gửi một email xác nhận tới{' '}
-            <strong>{pendingVerification.email}</strong>. Vui lòng mở email và bấm vào liên kết
-            xác nhận để kích hoạt tài khoản.
-          </span>
-        </div>
 
         {pendingVerification.verificationEmailSent === false && (
           <div className="alert alert--error" role="alert">
-            <span>
-              Chưa gửi được email xác nhận tự động. Hãy bấm nút “Gửi lại email xác nhận” bên dưới.
-            </span>
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+            <span>Chưa gửi được email tự động. Hãy bấm gửi lại bên dưới.</span>
           </div>
         )}
 
         {resendNotice && (
           <div className="alert alert--success" role="status">
+            <i className="fa-solid fa-circle-check" aria-hidden="true" />
             <span>{resendNotice}</span>
           </div>
         )}
 
         {verifyNotice && (
           <div className="alert alert--error" role="alert">
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
             <span>{verifyNotice}</span>
           </div>
         )}
 
         <div className="verify-block__actions">
           <button type="button" className="btn btn--outline btn--block" onClick={handleResend} disabled={resendBusy}>
-            {resendBusy ? 'Đang gửi...' : 'Gửi lại email xác nhận'}
+            {resendBusy ? 'Đang gửi...' : 'Gửi lại email'}
           </button>
           <button type="button" className="btn btn--primary btn--block" onClick={handleCheckVerified}>
-            Tôi đã xác nhận email
+            Tôi đã xác nhận
           </button>
           <button type="button" className="btn btn--outline btn--block" onClick={() => navigate(returnTo, { replace: true })}>
-            Bỏ qua, tiếp tục sử dụng
+            Bỏ qua
           </button>
         </div>
 
@@ -198,24 +184,13 @@ export default function Register() {
     <>
       <header className="auth__header">
         <h1>Tạo tài khoản</h1>
-        <p>Đăng ký miễn phí để bắt đầu sử dụng Lucky Repairment.</p>
+        <p>Tạo tài khoản để đặt dịch vụ nhanh hơn.</p>
       </header>
 
       <form className="form" onSubmit={handleSubmit} noValidate>
         {errors.general && (
           <div className="alert alert--error" role="alert">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 8v4M12 16h.01" />
-            </svg>
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
             <span>{errors.general}</span>
           </div>
         )}
@@ -275,6 +250,7 @@ export default function Register() {
                 checked={form.role === 'customer'}
                 onChange={() => update('role', 'customer')}
               />
+              <i className="fa-solid fa-user" aria-hidden="true" />
               Khách hàng
             </label>
             <label
@@ -289,6 +265,7 @@ export default function Register() {
                 checked={form.role === 'repairman'}
                 onChange={() => update('role', 'repairman')}
               />
+              <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
               Thợ sửa chữa
             </label>
           </div>
@@ -325,14 +302,16 @@ export default function Register() {
               checked={form.agree}
               onChange={(e) => update('agree', e.target.checked)}
             />
-            Tôi đồng ý với{' '}
-            <a className="form__link" href="#terms">
-              Điều khoản sử dụng
-            </a>{' '}
-            và{' '}
-            <a className="form__link" href="#privacy">
-              Chính sách bảo mật
-            </a>
+            <span>
+              Tôi đồng ý với{' '}
+              <a className="form__link" href="#terms">
+                Điều khoản sử dụng
+              </a>{' '}
+              và{' '}
+              <a className="form__link" href="#privacy">
+                Chính sách bảo mật
+              </a>
+            </span>
           </label>
           {errors.agree && (
             <span className="field__error" role="alert">

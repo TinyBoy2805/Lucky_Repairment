@@ -62,7 +62,7 @@ function Citations({ citations }) {
 
   return (
     <div className="assistant-citations">
-      <span className="assistant-citations__label">Nguồn tham khảo:</span>
+      <span className="assistant-citations__label">Nguồn</span>
       <div className="assistant-citations__list">
         {citations.map((citation, index) =>
           citation.url ? (
@@ -86,6 +86,7 @@ function Citations({ citations }) {
 
 function Message({ message }) {
   const isUser = message.role === 'user'
+  const lines = message.text.split('\n')
 
   return (
     <div
@@ -93,19 +94,26 @@ function Message({ message }) {
         isUser ? 'assistant-message--user' : 'assistant-message--bot'
       }`}
     >
-      {!isUser && <span className="assistant-avatar">AI</span>}
+      {!isUser && (
+        <span className="assistant-avatar" aria-hidden="true">
+          <i className="fa-solid fa-robot" />
+        </span>
+      )}
       <div className="assistant-message__content">
         <div className="assistant-bubble">
-          {message.text.split('\n').map((line, index) => (
+          {lines.map((line, index) => (
             <span key={index}>
               {line}
-              {index < message.text.split('\n').length - 1 && <br />}
+              {index < lines.length - 1 && <br />}
             </span>
           ))}
         </div>
         {!isUser && <Citations citations={message.citations} />}
         {!isUser && message.degraded && (
-          <span className="assistant-degraded">Câu trả lời tham khảo</span>
+          <span className="assistant-degraded">
+            <i className="fa-solid fa-circle-info" aria-hidden="true" />
+            Tham khảo
+          </span>
         )}
       </div>
     </div>
@@ -114,11 +122,11 @@ function Message({ message }) {
 
 export default function AssistantChat({
   title = 'Trợ lý sửa chữa',
-  description = 'Hỏi về dịch vụ, giá, bảo hành, hủy đơn hoặc thanh toán.',
+  description = '',
   suggestions = [],
   onAsk,
   placeholder = 'Nhập câu hỏi của bạn...',
-  emptyText = 'Chọn một câu hỏi gợi ý hoặc nhập câu hỏi để bắt đầu.',
+  emptyText = 'Chưa có tin nhắn.',
   embedded = false,
   storageKey,
 }) {
@@ -170,9 +178,7 @@ export default function AssistantChat({
         ...previous,
         {
           role: 'assistant',
-          text:
-            error?.message ||
-            'Trợ lý đang tạm thời không phản hồi. Bạn vui lòng thử lại sau.',
+          text: error?.message || 'Trợ lý đang bận, bạn thử lại sau.',
           degraded: true,
         },
       ])
@@ -191,7 +197,7 @@ export default function AssistantChat({
       <header className="assistant-chat__header">
         <div className="assistant-chat__heading">
           <h2 className="assistant-chat__title">{title}</h2>
-          <p className="assistant-chat__desc">{description}</p>
+          {description && <p className="assistant-chat__desc">{description}</p>}
         </div>
         {messages.length > 0 && (
           <button
@@ -199,8 +205,10 @@ export default function AssistantChat({
             className="assistant-chat__reset"
             onClick={clearConversation}
             disabled={busy}
+            aria-label="Xoá hội thoại"
           >
-            Xóa hội thoại
+            <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+            <span className="assistant-chat__reset-label">Xoá hội thoại</span>
           </button>
         )}
       </header>
@@ -214,9 +222,12 @@ export default function AssistantChat({
         ))}
         {busy && (
           <div className="assistant-message assistant-message--bot">
-            <span className="assistant-avatar">AI</span>
+            <span className="assistant-avatar" aria-hidden="true">
+              <i className="fa-solid fa-robot" />
+            </span>
             <div className="assistant-bubble assistant-bubble--typing">
-              Đang tìm câu trả lời...
+              <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+              <span>Đang trả lời</span>
             </div>
           </div>
         )}
@@ -250,10 +261,11 @@ export default function AssistantChat({
         />
         <button
           type="submit"
-          className="btn btn--primary"
+          className="assistant-composer__send"
           disabled={busy || !input.trim()}
+          aria-label="Gửi câu hỏi"
         >
-          {busy ? 'Đang trả lời...' : 'Gửi'}
+          <i className="fa-solid fa-paper-plane" aria-hidden="true" />
         </button>
       </form>
     </section>

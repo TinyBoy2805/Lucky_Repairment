@@ -11,6 +11,8 @@ export default function DashboardLayout({ roleLabel, children, sidebar }) {
 
   const role = user?.role
   const label = roleLabel ?? ROLE_LABEL[role] ?? 'Người dùng'
+  const displayName = user?.displayName || user?.email || 'Người dùng'
+  const initial = displayName.trim().charAt(0).toUpperCase()
 
   const handleLogout = async () => {
     setBusy(true)
@@ -25,50 +27,45 @@ export default function DashboardLayout({ roleLabel, children, sidebar }) {
   return (
     <div className="dashboard">
       <header className="dashboard__topbar">
-        <Link to={homeFor(role)} aria-label="Về trang chính của bạn">
-          <Logo />
-        </Link>
-
-        <span className="dashboard__role">{label}</span>
-
-        <Link
-          to="/"
-          className="btn btn--outline btn--sm dashboard__home-link"
-          style={{ textDecoration: 'none', marginLeft: 12 }}
-        >
-          Trang chủ
-        </Link>
+        <div className="dashboard__brand">
+          <Link
+            to={homeFor(role)}
+            className="dashboard__logo"
+            aria-label="Về trang chính của bạn"
+          >
+            <Logo />
+          </Link>
+          <span className="dashboard__role">{label}</span>
+        </div>
 
         <div className="dashboard__spacer" />
 
-        <div className="dashboard__user">
-          <strong>{user?.displayName || user?.email || '—'}</strong>
-          <span>{user?.displayName ? user?.email : label}</span>
-        </div>
+        <div className="dashboard__actions">
+          <Link to="/" className="dashboard__link" aria-label="Trang chủ">
+            <i className="fa-solid fa-house" aria-hidden="true" />
+            <span>Trang chủ</span>
+          </Link>
 
-        <button
-          className="btn btn--outline btn--sm"
-          type="button"
-          onClick={handleLogout}
-          disabled={busy}
-        >
-          {busy ? 'Đang đăng xuất...' : 'Đăng xuất'}
-        </button>
-
-        <span className="dashboard__avatar" title={user?.email ?? 'Tài khoản'}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+          <button
+            className="dashboard__link"
+            type="button"
+            onClick={handleLogout}
+            disabled={busy}
+            aria-label="Đăng xuất"
           >
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </span>
+            <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" />
+            <span>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+          </button>
+
+          <span className="dashboard__account">
+            <span className="dashboard__name" title={displayName}>
+              {displayName}
+            </span>
+            <span className="dashboard__avatar" aria-hidden="true">
+              {initial}
+            </span>
+          </span>
+        </div>
       </header>
 
       {sidebar ? (

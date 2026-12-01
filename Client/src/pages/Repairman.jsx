@@ -12,10 +12,11 @@ import { mlApi } from '../lib/ml.js'
 import { fmtDate, fmtMoney } from '../lib/format.js'
 
 const TABS = [
-  { key: 'requests', label: 'Việc sửa' },
-  { key: 'orders', label: 'Đơn hàng' },
-  { key: 'revenue', label: 'Doanh thu' },
+  { key: 'open', label: 'Việc cần nhận' },
+  { key: 'mine', label: 'Việc của tôi' },
+  { key: 'orders', label: 'Đơn dịch vụ' },
   { key: 'services', label: 'Dịch vụ' },
+  { key: 'revenue', label: 'Thu nhập' },
 ]
 
 const ORDER_STATUS = {
@@ -100,7 +101,7 @@ const nextAction = (request, uid) => {
 
 export default function Repairman() {
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState('requests')
+  const [activeTab, setActiveTab] = useState('open')
 
   // Trạng thái sẵn sàng nhận việc
   const [available, setAvailable] = useState(false)
@@ -438,31 +439,48 @@ export default function Repairman() {
   )
   const completedOrders = visibleOrders.filter((order) => order.status === 'completed')
 
+  const tabCounts = {
+    open: openRequests.length,
+    mine: myRequests.length,
+    orders: visibleOrders.length,
+    services: services.length,
+  }
+
   return (
     <DashboardLayout roleLabel="Thợ sửa chữa">
       <div className="page">
-        <header className="page__header page__header--row">
-          <div>
+        <header className="dash-head">
+          <div className="dash-head__text">
             <h1>
               Xin chào
               {user?.displayName
                 ? `, ${user.displayName.trim().split(' ').slice(-1)[0]}`
                 : ''}
             </h1>
-            <p>Nhận việc sửa chữa, xử lý đơn dịch vụ và quản lý dịch vụ của bạn.</p>
+            <p>Nhận việc, cập nhật trạng thái và quản lý dịch vụ.</p>
           </div>
 
-          <div className="admin-actions">
+          <div className="dash-head__actions">
             <button
               type="button"
               className={`btn btn--sm ${available ? 'btn--primary' : 'btn--outline'}`}
               onClick={toggleAvailability}
               disabled={availabilityBusy}
             >
+              <i
+                className={`fa-solid ${
+                  availabilityBusy
+                    ? 'fa-spinner fa-spin'
+                    : available
+                      ? 'fa-circle-check'
+                      : 'fa-power-off'
+                }`}
+                aria-hidden="true"
+              />
               {availabilityBusy
                 ? 'Đang lưu…'
                 : available
-                  ? 'Đang sẵn sàng nhận việc'
+                  ? 'Đang nhận việc'
                   : 'Tạm nghỉ'}
             </button>
           </div>
@@ -470,6 +488,7 @@ export default function Repairman() {
 
         {availabilityError && (
           <div className="alert alert--error" role="alert">
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
             <span>{availabilityError}</span>
           </div>
         )}
@@ -483,14 +502,18 @@ export default function Repairman() {
               onClick={() => setActiveTab(tab.key)}
             >
               {tab.label}
+              {tabCounts[tab.key] !== undefined && (
+                <span className="dash-tabs__count">{tabCounts[tab.key]}</span>
+              )}
             </button>
           ))}
         </div>
 
-        {activeTab === 'requests' && (
+        {(activeTab === 'open' || activeTab === 'mine') && (
           <>
             {requestsError && (
               <div className="alert alert--error" role="alert">
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                 <span>{requestsError}</span>
               </div>
             )}
@@ -500,6 +523,7 @@ export default function Repairman() {
                 className="admin-select"
                 value={requestCategory}
                 onChange={(event) => setRequestCategory(event.target.value)}
+                aria-label="Lọc theo danh mục"
               >
                 {REQUEST_CATEGORY_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -507,43 +531,92 @@ export default function Repairman() {
                   </option>
                 ))}
               </select>
+              <span className="toolbar__spacer" />
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={loadRequests}
+                disabled={requestsLoading}
+              >
+                <i
+                  className={`fa-solid ${
+                    requestsLoading ? 'fa-spinner fa-spin' : 'fa-rotate'
+                  }`}
+                  aria-hidden="true"
+                />
+                Làm mới
+              </button>
             </div>
 
-            <section className="card">
-              <h2 className="card__title">Việc mới — chờ tiếp nhận ({openRequests.length})</h2>
-
-              {requestsLoading ? (
+            {requestsLoading ? (
+              <section className="card">
                 <p className="card__empty">Đang tải danh sách…</p>
-              ) : openRequests.length === 0 ? (
-                <p className="card__empty">Hiện không có yêu cầu mới nào.</p>
-              ) : (
-                <ul className="req-list">
-                  {openRequests.map((request) => {
-                    const action = nextAction(request, uid)
-                    return (
-                      <li key={request.id} className="req-item">
-                        <div className="req-item__top">
-                          <div>
-                            <strong>{request.device || request.serviceName}</strong>
-                            {request.appointmentTime && (
-                              <div style={{ fontSize: 13, color: '#16a34a', fontWeight: 600, marginTop: 2 }}>
-                                Hẹn khách: {request.appointmentDate} ({request.appointmentTime})
-                              </div>
-                            )}
-                          </div>
-                          <div className="admin-actions">
-                            <RequestCategoryBadge request={request} />
-                            <StatusBadge status={request.status} />
-                          </div>
+              </section>
+            ) : (
+              <ul className="req-list">
+                {(activeTab === 'open' ? openRequests : myRequests).map((request) => {
+                  const action = nextAction(request, uid)
+                  const price = Number(request.estimatedPrice) || 0
+                  const canRetry =
+                    (request.labelStatus === 'failed' || !request.category) &&
+                    request.labelStatus !== 'calculating'
+
+                  return (
+                    <li key={request.id} className="job">
+                      <div className="job__top">
+                        <div className="job__title">
+                          <strong className="job__code">#{request.id}</strong>
+                          <span className="job__service">
+                            {request.serviceName || request.device || 'Yêu cầu sửa chữa'}
+                          </span>
                         </div>
-                        <p className="req-item__issue">{request.issue}</p>
-                        <p className="req-item__meta">
-                          Khách: {request.customerName || '—'} • SĐT:{' '}
-                          {request.phone || request.customerPhone || 'Chưa có SĐT'} • Địa chỉ:{' '}
-                          {request.address}
-                        </p>
-                        <div className="req-item__foot">
-                          <span className="req-item__date">Gửi lúc: {fmtDate(request.createdAt)}</span>
+                        <div className="job__badges">
+                          <RequestCategoryBadge request={request} />
+                          <StatusBadge status={request.status} />
+                        </div>
+                      </div>
+
+                      <ul className="job__meta">
+                        <li>
+                          <i className="fa-solid fa-location-dot" aria-hidden="true" />
+                          <span>{request.address || '—'}</span>
+                        </li>
+                        <li>
+                          <i className="fa-solid fa-clock" aria-hidden="true" />
+                          <span>
+                            {request.appointmentTime
+                              ? `Hẹn ${request.appointmentDate} · ${request.appointmentTime}`
+                              : `Gửi ${fmtDate(request.createdAt)}`}
+                          </span>
+                        </li>
+                        <li>
+                          <i className="fa-solid fa-phone" aria-hidden="true" />
+                          <span>
+                            {request.customerName || '—'} ·{' '}
+                            {request.phone || request.customerPhone || 'Chưa có SĐT'}
+                          </span>
+                        </li>
+                        {price > 0 && (
+                          <li>
+                            <i className="fa-solid fa-tag" aria-hidden="true" />
+                            <span>
+                              <strong>{fmtMoney(price)}</strong>
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+
+                      <div className="job__foot">
+                        <div className="job__actions">
+                          {canRetry && (
+                            <button
+                              className="btn btn--ghost btn--sm"
+                              type="button"
+                              onClick={() => retryRequestLabel(request.id)}
+                            >
+                              Gắn nhãn lại
+                            </button>
+                          )}
                           {action && (
                             <button
                               className="btn btn--primary btn--sm"
@@ -554,85 +627,29 @@ export default function Repairman() {
                               {busyRequestId === request.id ? action.busy : action.label}
                             </button>
                           )}
-                          {(request.labelStatus === 'failed' || !request.category) &&
-                            request.labelStatus !== 'calculating' && (
-                              <button
-                                className="btn btn--outline btn--sm"
-                                type="button"
-                                onClick={() => retryRequestLabel(request.id)}
-                              >
-                                Gắn nhãn lại
-                              </button>
-                            )}
                         </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
 
-            <section className="card">
-              <h2 className="card__title">Việc của tôi ({myRequests.length})</h2>
-
-              {requestsLoading ? (
-                <p className="card__empty">Đang tải danh sách…</p>
-              ) : myRequests.length === 0 ? (
-                <p className="card__empty">Bạn chưa nhận việc nào.</p>
-              ) : (
-                <ul className="req-list">
-                  {myRequests.map((request) => {
-                    const action = nextAction(request, uid)
-                    return (
-                      <li key={request.id} className="req-item">
-                        <div className="req-item__top">
-                          <div>
-                            <strong>{request.device || request.serviceName}</strong>
-                            {request.appointmentTime && (
-                              <div style={{ fontSize: 13, color: '#16a34a', fontWeight: 600, marginTop: 2 }}>
-                                Hẹn khách: {request.appointmentDate} ({request.appointmentTime})
-                              </div>
-                            )}
-                          </div>
-                          <div className="admin-actions">
-                            <RequestCategoryBadge request={request} />
-                            <StatusBadge status={request.status} />
-                          </div>
-                        </div>
-                        <p className="req-item__issue">{request.issue}</p>
-                        <p className="req-item__meta">
-                          Khách: {request.customerName || '—'} • SĐT:{' '}
-                          {request.phone || request.customerPhone || '—'} • Địa chỉ: {request.address}
-                        </p>
-                        <div className="req-item__foot">
-                          <span className="req-item__date">{fmtDate(request.createdAt)}</span>
-                          {action && (
-                            <button
-                              className="btn btn--primary btn--sm"
-                              type="button"
-                              onClick={() => doRequestAction(request.id, action.body)}
-                              disabled={busyRequestId === request.id}
-                            >
-                              {busyRequestId === request.id ? action.busy : action.label}
-                            </button>
-                          )}
-                          {(request.labelStatus === 'failed' || !request.category) &&
-                            request.labelStatus !== 'calculating' && (
-                              <button
-                                className="btn btn--outline btn--sm"
-                                type="button"
-                                onClick={() => retryRequestLabel(request.id)}
-                              >
-                                Gắn nhãn lại
-                              </button>
-                            )}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
+            {!requestsLoading &&
+              (activeTab === 'open' ? openRequests : myRequests).length === 0 && (
+                <div className="card">
+                  <div className="empty-block">
+                    <span className="empty-block__icon">
+                      <i className="fa-solid fa-wrench" aria-hidden="true" />
+                    </span>
+                    <p>
+                      {activeTab === 'open'
+                        ? 'Hiện không có yêu cầu mới nào.'
+                        : 'Bạn chưa nhận việc nào.'}
+                    </p>
+                  </div>
+                </div>
               )}
-            </section>
           </>
         )}
 
@@ -640,18 +657,26 @@ export default function Repairman() {
           <section className="card">
             <div className="toolbar">
               <h2 className="card__title">Đơn dịch vụ ({visibleOrders.length})</h2>
+              <span className="toolbar__spacer" />
               <button
                 type="button"
-                className="btn btn--outline btn--sm"
+                className="btn btn--ghost btn--sm"
                 onClick={loadOrders}
                 disabled={ordersLoading}
               >
-                {ordersLoading ? 'Đang tải…' : 'Làm mới'}
+                <i
+                  className={`fa-solid ${
+                    ordersLoading ? 'fa-spinner fa-spin' : 'fa-rotate'
+                  }`}
+                  aria-hidden="true"
+                />
+                Làm mới
               </button>
             </div>
 
             {ordersError && (
               <div className="alert alert--error" role="alert">
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                 <span>{ordersError}</span>
               </div>
             )}
@@ -659,7 +684,12 @@ export default function Repairman() {
             {ordersLoading ? (
               <p className="card__empty">Đang tải danh sách đơn hàng…</p>
             ) : visibleOrders.length === 0 ? (
-              <p className="card__empty">Chưa có đơn hàng nào cần xử lý.</p>
+              <div className="empty-block">
+                <span className="empty-block__icon">
+                  <i className="fa-solid fa-receipt" aria-hidden="true" />
+                </span>
+                <p>Chưa có đơn hàng nào cần xử lý.</p>
+              </div>
             ) : (
               <ul className="req-list">
                 {visibleOrders.map((order) => {
@@ -681,30 +711,47 @@ export default function Repairman() {
                   const busy = busyOrderId === order.id
 
                   return (
-                    <li key={order.id} className="req-item">
-                      <div className="req-item__top">
-                        <div>
-                          <strong>Đơn #{order.id}</strong>
-                          <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
-                            Đặt lúc: {fmtDate(order.createdAt)}
-                          </div>
+                    <li key={order.id} className="job">
+                      <div className="job__top">
+                        <div className="job__title">
+                          <strong className="job__code">#{order.id}</strong>
+                          <span className="job__service">
+                            {order.receiverName || 'Đơn dịch vụ'} · {itemCount} dịch vụ
+                          </span>
                         </div>
-                        <span className={`status ${statusInfo.cls}`}>{statusInfo.label}</span>
+                        <span className={`status ${statusInfo.cls}`}>
+                          {statusInfo.label}
+                        </span>
                       </div>
 
-                      <p className="req-item__meta">
-                        Người nhận: {order.receiverName || '—'} • SĐT: {order.phone || '—'}
-                      </p>
-                      <p className="req-item__meta">Địa chỉ: {order.address || '—'}</p>
-                      <p className="req-item__meta">
-                        {itemCount} dịch vụ • Tổng: <strong>{fmtMoney(total)}</strong>
-                      </p>
+                      <ul className="job__meta">
+                        <li>
+                          <i className="fa-solid fa-location-dot" aria-hidden="true" />
+                          <span>{order.address || '—'}</span>
+                        </li>
+                        <li>
+                          <i className="fa-solid fa-clock" aria-hidden="true" />
+                          <span>Đặt {fmtDate(order.createdAt)}</span>
+                        </li>
+                        <li>
+                          <i className="fa-solid fa-phone" aria-hidden="true" />
+                          <span>{order.phone || '—'}</span>
+                        </li>
+                        <li>
+                          <i className="fa-solid fa-receipt" aria-hidden="true" />
+                          <span>
+                            <strong>{fmtMoney(total)}</strong>
+                          </span>
+                        </li>
+                      </ul>
 
-                      <div className="req-item__foot">
-                        <span className="req-item__date">
-                          {order.repairmanName ? `Phụ trách: ${order.repairmanName}` : 'Chưa có thợ nhận'}
+                      <div className="job__foot">
+                        <span className="job__note">
+                          {order.repairmanName
+                            ? `Phụ trách: ${order.repairmanName}`
+                            : 'Chưa có thợ nhận'}
                         </span>
-                        <span className="admin-actions">
+                        <div className="job__actions">
                           {claimable && (
                             <button
                               className="btn btn--primary btn--sm"
@@ -712,7 +759,7 @@ export default function Repairman() {
                               onClick={() => doOrderAction(order.id, 'delivering')}
                               disabled={busy}
                             >
-                              {busy ? 'Đang xử lý…' : 'Nhận đơn & giao hàng'}
+                              {busy ? 'Đang xử lý…' : 'Nhận đơn'}
                             </button>
                           )}
                           {canStart && (
@@ -737,7 +784,7 @@ export default function Repairman() {
                           )}
                           {canCancel && (
                             <button
-                              className="btn btn--outline btn--sm"
+                              className="btn btn--danger-ghost btn--sm"
                               type="button"
                               onClick={() => doOrderAction(order.id, 'cancel')}
                               disabled={busy}
@@ -745,7 +792,7 @@ export default function Repairman() {
                               Hủy đơn
                             </button>
                           )}
-                        </span>
+                        </div>
                       </div>
                     </li>
                   )
@@ -758,56 +805,58 @@ export default function Repairman() {
         {activeTab === 'revenue' && (
           <>
             <section className="card">
-              <h2 className="card__title">Doanh thu</h2>
+              <h2 className="card__title">Thu nhập</h2>
 
               {statsError && (
                 <div className="alert alert--error" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                   <span>{statsError}</span>
                 </div>
               )}
 
-              <div className="stat-grid">
-                <div className="stat">
-                  <span className="stat__label">Doanh thu đã hoàn thành</span>
-                  <strong className="stat__value stat__value--money">
-                    {fmtMoney(stats?.revenue ?? 0)}
-                  </strong>
+              <dl className="income">
+                <div className="income__row">
+                  <dt>Doanh thu đã hoàn thành</dt>
+                  <dd>{fmtMoney(stats?.revenue ?? 0)}</dd>
                 </div>
-                <div className="stat">
-                  <span className="stat__label">Đơn đang xử lý</span>
-                  <strong className="stat__value">{stats?.inProgressOrders ?? 0}</strong>
+                <div className="income__row">
+                  <dt>Đơn đang xử lý</dt>
+                  <dd>{stats?.inProgressOrders ?? 0}</dd>
                 </div>
-                <div className="stat">
-                  <span className="stat__label">Tổng đơn</span>
-                  <strong className="stat__value">{stats?.totalOrders ?? 0}</strong>
+                <div className="income__row">
+                  <dt>Tổng đơn</dt>
+                  <dd>{stats?.totalOrders ?? 0}</dd>
                 </div>
-                <div className="stat">
-                  <span className="stat__label">Việc sửa đã xong</span>
-                  <strong className="stat__value">{stats?.completedRequests ?? 0}</strong>
+                <div className="income__row">
+                  <dt>Việc sửa đã xong</dt>
+                  <dd>{stats?.completedRequests ?? 0}</dd>
                 </div>
-              </div>
+                <div className="income__row">
+                  <dt>Số dư ví</dt>
+                  <dd>{fmtMoney(wallet?.balance ?? 0)}</dd>
+                </div>
+              </dl>
             </section>
 
             <section className="card">
-              <h2 className="card__title">Ví của tôi</h2>
+              <h2 className="card__title">Rút tiền</h2>
 
               {walletError && (
                 <div className="alert alert--error" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                   <span>{walletError}</span>
                 </div>
               )}
 
-              <p className="page__hint">
-                Số dư hiện tại: <strong>{fmtMoney(wallet?.balance ?? 0)}</strong>
-              </p>
-
               {withdrawNotice && (
                 <div className="alert alert--success" role="status">
+                  <i className="fa-solid fa-circle-check" aria-hidden="true" />
                   <span>{withdrawNotice}</span>
                 </div>
               )}
               {withdrawError && (
                 <div className="alert alert--error" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                   <span>{withdrawError}</span>
                 </div>
               )}
@@ -815,15 +864,16 @@ export default function Repairman() {
               <form className="form" onSubmit={submitWithdraw} noValidate>
                 <Field
                   id="withdraw-amount"
-                  label="Số tiền rút (đ)"
+                  label="Số tiền rút (₫)"
                   type="number"
                   min="0"
                   value={withdrawAmount}
                   onChange={(event) => setWithdrawAmount(event.target.value)}
                   placeholder="VD: 200000"
                 />
-                <div className="admin-actions">
+                <div className="form__actions">
                   <button className="btn btn--primary" type="submit" disabled={withdrawBusy}>
+                    <i className="fa-solid fa-wallet" aria-hidden="true" />
                     {withdrawBusy ? 'Đang xử lý…' : 'Rút tiền'}
                   </button>
                 </div>
@@ -831,30 +881,44 @@ export default function Repairman() {
             </section>
 
             <section className="card">
-              <h2 className="card__title">Đơn đã hoàn thành ({completedOrders.length})</h2>
+              <h2 className="card__title">
+                Đơn đã hoàn thành ({completedOrders.length})
+              </h2>
 
               {ordersLoading ? (
                 <p className="card__empty">Đang tải danh sách…</p>
               ) : completedOrders.length === 0 ? (
-                <p className="card__empty">Chưa có đơn nào hoàn thành.</p>
+                <div className="empty-block">
+                  <span className="empty-block__icon">
+                    <i className="fa-solid fa-receipt" aria-hidden="true" />
+                  </span>
+                  <p>Chưa có đơn nào hoàn thành.</p>
+                </div>
               ) : (
-                <ul className="req-list">
-                  {completedOrders.map((order) => (
-                    <li key={order.id} className="req-item">
-                      <div className="req-item__top">
-                        <strong>Đơn #{order.id}</strong>
-                        <strong>{fmtMoney(order.finalAmount ?? order.totalAmount ?? 0)}</strong>
-                      </div>
-                      <p className="req-item__meta">
-                        Người nhận: {order.receiverName || '—'} • {order.phone || '—'}
-                      </p>
-                      <p className="req-item__meta">Địa chỉ: {order.address || '—'}</p>
-                      <div className="req-item__foot">
-                        <span className="req-item__date">Hoàn thành: {fmtDate(order.createdAt)}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <div className="table-wrap">
+                  <table className="dash-table">
+                    <thead>
+                      <tr>
+                        <th>Mã đơn</th>
+                        <th>Người nhận</th>
+                        <th>Ngày</th>
+                        <th className="dash-table__num">Số tiền</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {completedOrders.map((order) => (
+                        <tr key={order.id}>
+                          <td>#{order.id}</td>
+                          <td>{order.receiverName || '—'}</td>
+                          <td className="dash-table__muted">{fmtDate(order.createdAt)}</td>
+                          <td className="dash-table__num">
+                            {fmtMoney(order.finalAmount ?? order.totalAmount ?? 0)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
           </>
@@ -867,11 +931,13 @@ export default function Repairman() {
 
               {serviceFormError && (
                 <div className="alert alert--error" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                   <span>{serviceFormError}</span>
                 </div>
               )}
               {serviceNotice && (
                 <div className="alert alert--success" role="status">
+                  <i className="fa-solid fa-circle-check" aria-hidden="true" />
                   <span>{serviceNotice}</span>
                 </div>
               )}
@@ -906,7 +972,7 @@ export default function Repairman() {
                 <div className="form__grid">
                   <Field
                     id="rm-service-price"
-                    label="Giá khởi điểm (đ) *"
+                    label="Giá khởi điểm (₫) *"
                     type="number"
                     min="0"
                     value={serviceForm.startingPrice}
@@ -984,7 +1050,7 @@ export default function Repairman() {
                   </div>
                 </div>
 
-                <div className="admin-actions">
+                <div className="form__actions">
                   <button className="btn btn--primary" type="submit" disabled={serviceBusy}>
                     {serviceBusy ? 'Đang lưu…' : editingId ? 'Lưu thay đổi' : 'Thêm dịch vụ'}
                   </button>
@@ -1005,10 +1071,26 @@ export default function Repairman() {
             <section className="card">
               <div className="toolbar">
                 <h2 className="card__title">Dịch vụ của tôi ({services.length})</h2>
+                <span className="toolbar__spacer" />
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={loadServices}
+                  disabled={servicesLoading}
+                >
+                  <i
+                    className={`fa-solid ${
+                      servicesLoading ? 'fa-spinner fa-spin' : 'fa-rotate'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  Làm mới
+                </button>
               </div>
 
               {servicesError && (
                 <div className="alert alert--error" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                   <span>{servicesError}</span>
                 </div>
               )}
@@ -1016,60 +1098,66 @@ export default function Repairman() {
               {servicesLoading ? (
                 <p className="card__empty">Đang tải danh sách…</p>
               ) : services.length === 0 ? (
-                <p className="card__empty">Bạn chưa tạo dịch vụ nào.</p>
+                <div className="empty-block">
+                  <span className="empty-block__icon">
+                    <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
+                  </span>
+                  <p>Bạn chưa tạo dịch vụ nào.</p>
+                </div>
               ) : (
                 <ul className="req-list">
                   {services.map((service) => (
-                    <li key={service.id} className="req-item">
-                      <div className="req-item__top">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                          {service.image && (
-                            <img
-                              src={service.image}
-                              alt={service.title}
-                              style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }}
-                            />
-                          )}
-                          <strong
-                            style={{
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {service.title}
-                          </strong>
+                    <li key={service.id} className="svc-item">
+                      <span className="svc-item__thumb">
+                        {service.image ? (
+                          <img
+                            src={service.image}
+                            alt={service.title}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <i className="fa-solid fa-wrench" aria-hidden="true" />
+                        )}
+                      </span>
+
+                      <div className="svc-item__body">
+                        <div className="svc-item__head">
+                          <strong className="svc-item__title">{service.title}</strong>
+                          <span className="chip">
+                            {service.categoryName || categoryLabel(service.category)}
+                          </span>
                         </div>
-                        <span className="chip">
-                          {service.categoryName || categoryLabel(service.category)}
-                        </span>
+                        <p className="svc-item__meta">
+                          <strong>
+                            {service.priceDisplay || fmtMoney(service.startingPrice)}
+                          </strong>
+                          {service.responseTime
+                            ? ` · Có mặt sau ${service.responseTime}`
+                            : ''}
+                          {service.warranty ? ` · Bảo hành ${service.warranty}` : ''}
+                        </p>
+                        <p className="svc-item__meta">
+                          Cập nhật {fmtDate(service.updatedAt)}
+                        </p>
                       </div>
 
-                      <p className="req-item__meta">
-                        <strong>{service.priceDisplay || fmtMoney(service.startingPrice)}</strong>
-                        {service.responseTime ? ` · Có mặt sau ${service.responseTime}` : ''}
-                        {service.warranty ? ` · Bảo hành ${service.warranty}` : ''}
-                      </p>
-
-                      <div className="req-item__foot">
-                        <span className="req-item__date">Cập nhật: {fmtDate(service.updatedAt)}</span>
-                        <span className="admin-actions">
-                          <button
-                            className="btn btn--outline btn--sm"
-                            type="button"
-                            onClick={() => startEditService(service)}
-                          >
-                            Sửa
-                          </button>
-                          <button
-                            className="btn btn--outline btn--sm"
-                            type="button"
-                            onClick={() => removeService(service)}
-                            disabled={busyServiceId === service.id}
-                          >
-                            Xoá
-                          </button>
-                        </span>
+                      <div className="svc-item__actions">
+                        <button
+                          className="btn btn--outline btn--sm"
+                          type="button"
+                          onClick={() => startEditService(service)}
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          type="button"
+                          onClick={() => removeService(service)}
+                          disabled={busyServiceId === service.id}
+                        >
+                          Xoá
+                        </button>
                       </div>
                     </li>
                   ))}

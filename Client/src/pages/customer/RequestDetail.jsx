@@ -5,7 +5,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import { requestsApi, STATUS_LABEL } from '../../lib/requests.js'
 import { api } from '../../lib/api.js'
 import { getToken } from '../../lib/firebase.js'
-import { fmtDate, fmtDateTime } from '../../lib/format.js'
+import { fmtDate, fmtDateTime, fmtMoney } from '../../lib/format.js'
 
 const STEPS = ['pending', 'assigned', 'in_progress', 'done']
 
@@ -138,7 +138,8 @@ export default function RequestDetail() {
     <DashboardLayout roleLabel="Khách hàng">
       <div className="page">
         <Link to="/customer" className="detail-back">
-          <span aria-hidden="true">←</span> Quay lại trang khách hàng
+          <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+          Quay lại
         </Link>
 
         {loading ? (
@@ -148,6 +149,7 @@ export default function RequestDetail() {
         ) : error ? (
           <section className="card">
             <div className="alert alert--error" role="alert">
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
               <span>{error}</span>
             </div>
             <div className="detail-back__actions">
@@ -157,29 +159,31 @@ export default function RequestDetail() {
             </div>
           </section>
         ) : notFound || !request ? (
-          <section className="card request-detail__missing">
+          <section className="card detail-missing">
+            <span className="detail-missing__icon">
+              <i className="fa-solid fa-wrench" aria-hidden="true" />
+            </span>
             <h1>Không tìm thấy yêu cầu</h1>
-            <p>
-              Yêu cầu sửa chữa này không tồn tại hoặc không thuộc tài khoản của bạn.
-            </p>
+            <p>Yêu cầu này không tồn tại hoặc không thuộc tài khoản của bạn.</p>
             <Link to="/customer" className="btn btn--primary">
               Về trang khách hàng
             </Link>
           </section>
         ) : (
-          <div className="request-detail">
-            <header className="request-detail__header">
-              <div className="request-detail__heading">
-                <span className="request-detail__eyebrow">Yêu cầu sửa chữa</span>
-                <h1>{serviceName}</h1>
-                <p className="request-detail__sub">
-                  Mã yêu cầu #{request.id} · Gửi lúc {fmtDate(request.createdAt) || '—'}
+          <div className="detail-page">
+            <header className="detail-head">
+              <div>
+                <span className="detail-head__eyebrow">Yêu cầu sửa chữa</span>
+                <h1 className="detail-head__title">{serviceName}</h1>
+                <p className="detail-head__sub">
+                  Mã #{request.id} · Gửi lúc {fmtDate(request.createdAt) || '—'}
                 </p>
               </div>
-              <StatusBadge status={request.status} />
+              <div className="detail-head__badge">
+                <StatusBadge status={request.status} />
+              </div>
             </header>
 
-            {/* Tiến trình xử lý */}
             <ol className="tracker">
               {STEPS.map((step, index) => {
                 const state =
@@ -191,7 +195,11 @@ export default function RequestDetail() {
                 return (
                   <li key={step} className={`tracker__step ${state}`}>
                     <span className="tracker__dot" aria-hidden="true">
-                      {index < currentStep ? '✓' : index + 1}
+                      {index < currentStep ? (
+                        <i className="fa-solid fa-check" />
+                      ) : (
+                        index + 1
+                      )}
                     </span>
                     <span className="tracker__label">
                       {STATUS_LABEL[step] ?? step}
@@ -203,7 +211,7 @@ export default function RequestDetail() {
 
             <div className="detail-grid">
               <section className="info-card">
-                <h2 className="info-card__title">Thông tin sự cố</h2>
+                <h2 className="info-card__title">Sự cố</h2>
                 <dl className="info-list">
                   <div className="info-row">
                     <dt>Dịch vụ</dt>
@@ -213,6 +221,12 @@ export default function RequestDetail() {
                     <dt>Thiết bị</dt>
                     <dd>{request.device || '—'}</dd>
                   </div>
+                  {request.estimatedPrice ? (
+                    <div className="info-row">
+                      <dt>Giá dự kiến</dt>
+                      <dd>{fmtMoney(request.estimatedPrice)}</dd>
+                    </div>
+                  ) : null}
                   <div className="info-row info-row--block">
                     <dt>Mô tả</dt>
                     <dd>{request.issue || '—'}</dd>
@@ -221,12 +235,8 @@ export default function RequestDetail() {
               </section>
 
               <section className="info-card">
-                <h2 className="info-card__title">Địa điểm &amp; liên hệ</h2>
+                <h2 className="info-card__title">Liên hệ</h2>
                 <dl className="info-list">
-                  <div className="info-row info-row--block">
-                    <dt>Địa chỉ</dt>
-                    <dd>{request.address || '—'}</dd>
-                  </div>
                   <div className="info-row">
                     <dt>Số điện thoại</dt>
                     <dd>
@@ -236,6 +246,10 @@ export default function RequestDetail() {
                         '—'
                       )}
                     </dd>
+                  </div>
+                  <div className="info-row info-row--block">
+                    <dt>Địa chỉ</dt>
+                    <dd>{request.address || '—'}</dd>
                   </div>
                 </dl>
               </section>
@@ -267,11 +281,14 @@ export default function RequestDetail() {
                     </span>
                     <div>
                       <strong>{request.repairmanName}</strong>
-                      <span>Kỹ thuật viên phụ trách</span>
+                      <span>Kỹ thuật viên</span>
                     </div>
                   </div>
                 ) : (
-                  <p className="info-card__empty">Chưa phân công</p>
+                  <p className="info-card__empty">
+                    <i className="fa-solid fa-user" aria-hidden="true" />
+                    {' '}Chưa phân công
+                  </p>
                 )}
               </section>
             </div>
@@ -282,16 +299,12 @@ export default function RequestDetail() {
 
                 {ratingDone ? (
                   <div className="alert alert--success" role="status">
-                    <span>
-                      Cảm ơn bạn đã đánh giá dịch vụ. Phản hồi của bạn giúp chúng tôi
-                      phục vụ tốt hơn!
-                    </span>
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                    <span>Cảm ơn bạn đã đánh giá dịch vụ.</span>
                   </div>
                 ) : (
                   <form className="rating-form" onSubmit={submitRating} noValidate>
-                    <p className="rating-form__hint">
-                      Bạn thấy chất lượng sửa chữa thế nào?
-                    </p>
+                    <p className="rating-form__hint">Chất lượng sửa chữa thế nào?</p>
 
                     <div
                       className="rating-stars"
@@ -311,7 +324,7 @@ export default function RequestDetail() {
                             setRatingError('')
                           }}
                         >
-                          ★
+                          <i className="fa-solid fa-star" aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -341,6 +354,7 @@ export default function RequestDetail() {
                         type="submit"
                         disabled={ratingBusy}
                       >
+                        <i className="fa-solid fa-paper-plane" aria-hidden="true" />
                         {ratingBusy ? 'Đang gửi…' : 'Gửi đánh giá'}
                       </button>
                     </div>
@@ -349,19 +363,10 @@ export default function RequestDetail() {
               </section>
             )}
 
-            <section className="info-card request-detail__timeline">
-              <h2 className="info-card__title">Thời gian</h2>
-              <dl className="info-list">
-                <div className="info-row">
-                  <dt>Tạo lúc</dt>
-                  <dd>{fmtDateTime(request.createdAt) || '—'}</dd>
-                </div>
-                <div className="info-row">
-                  <dt>Cập nhật gần nhất</dt>
-                  <dd>{fmtDateTime(request.updatedAt) || '—'}</dd>
-                </div>
-              </dl>
-            </section>
+            <p className="detail-meta">
+              <span>Tạo lúc {fmtDateTime(request.createdAt) || '—'}</span>
+              <span>Cập nhật {fmtDateTime(request.updatedAt) || '—'}</span>
+            </p>
           </div>
         )}
       </div>

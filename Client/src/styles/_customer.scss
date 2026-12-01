@@ -2,20 +2,24 @@
 @use 'mixins' as *;
 
 // =====================================================================
-// Trang khách hàng: chi tiết yêu cầu, chi tiết đơn dịch vụ, hồ sơ cá nhân
+// Trang khách hàng: dashboard, chi tiết yêu cầu/đơn dịch vụ, hồ sơ
 // =====================================================================
 
 // ===== Nút quay lại dùng chung cho các trang chi tiết =====
 .detail-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   width: fit-content;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: $text-muted;
   text-decoration: none;
   transition: color $transition;
+
+  i {
+    font-size: 12px;
+  }
 
   &:hover {
     color: $brand;
@@ -23,170 +27,138 @@
 }
 
 .detail-back__actions {
-  margin-top: 16px;
-}
-
-// ===== Thanh công cụ trang khách hàng (tab + hành động) =====
-.customer-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.customer-toolbar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-// ===== Danh sách dạng liên kết (thay cho bung inline) =====
-.customer-list {
-  list-style: none;
-}
-
-.req-item--link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color $transition,
-    box-shadow $transition,
-    transform $transition;
-
-  &:hover {
-    border-color: $brand;
-    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.1);
-    transform: translateY(-1px);
-  }
-}
-
-.req-item__schedule {
-  margin-top: 2px;
-  font-size: 13px;
-  font-weight: 600;
-  color: $success;
-}
-
-.req-item__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 600;
-  color: $brand;
-}
-
-.req-item__right {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.req-item__amount {
-  font-size: 16px;
-  font-weight: 700;
-  color: $danger;
-}
-
-.empty-block {
-  display: grid;
-  gap: 16px;
-  justify-items: center;
-  padding: 40px 20px;
-  text-align: center;
+  margin-top: 14px;
 }
 
 // ===== Khung trang chi tiết =====
-.request-detail,
-.order-detail {
+.detail-page {
   display: grid;
-  gap: 20px;
+  gap: 18px;
 }
 
-.request-detail__header,
-.order-detail__header {
+.detail-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px;
+  padding: 20px 22px;
   background: $white;
   border: 1px solid $border;
   border-radius: $radius-lg;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+
+  &__eyebrow {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: $text-muted;
+  }
+
+  &__title {
+    margin: 4px 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: $navy;
+
+    @include respond(sm) {
+      font-size: 19px;
+    }
+  }
+
+  &__sub {
+    font-size: 13px;
+    line-height: 1.5;
+    color: $text-muted;
+  }
+
+  &__badge {
+    flex: none;
+    padding-top: 2px;
+  }
+
+  @include respond(sm) {
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px;
+  }
 }
 
-.request-detail__eyebrow,
-.order-detail__eyebrow {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: $brand;
-}
-
-.request-detail__heading h1,
-.order-detail__heading h1 {
-  margin: 4px 0;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  color: $text;
-}
-
-.request-detail__sub,
-.order-detail__sub {
-  font-size: 13px;
-  color: $text-muted;
-}
-
-.request-detail__missing {
+.detail-missing {
   display: grid;
-  gap: 12px;
   justify-items: center;
-  padding: 48px 24px;
+  gap: 10px;
+  padding: 44px 24px;
   text-align: center;
 
-  h1 {
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 4px;
     font-size: 20px;
+    color: $text-muted;
+    background: $gray-100;
+    border-radius: 50%;
+  }
+
+  h1 {
+    font-size: 19px;
     font-weight: 700;
-    color: $text;
+    color: $navy;
   }
 
   p {
-    font-size: 14px;
+    max-width: 44ch;
+    font-size: 13.5px;
     line-height: 1.6;
     color: $text-muted;
   }
 }
 
-.order-detail__cancelled {
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: $text-light;
+}
+
+.detail-notice {
   display: grid;
-  gap: 4px;
-  padding: 14px 18px;
-  font-size: 14px;
-  color: #991b1b;
+  gap: 2px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: $danger;
   background: $danger-soft;
-  border: 1px solid #fecaca;
+  border: 1px solid $danger-border;
   border-radius: $radius;
 
   strong {
-    font-size: 15px;
+    font-size: 14px;
   }
 }
 
-// ===== Tiến trình (progress tracker) =====
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  @include respond(sm) {
+    .btn {
+      flex: 1;
+      min-height: 40px;
+    }
+  }
+}
+
+// ===== Tiến trình xử lý (tracker) =====
 .tracker {
   display: flex;
-  padding: 20px 24px;
-  margin: 0;
-  list-style: none;
+  padding: 20px 16px;
   background: $white;
   border: 1px solid $border;
   border-radius: $radius-lg;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 
   &__step {
     position: relative;
@@ -195,24 +167,26 @@
     flex-direction: column;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     text-align: center;
 
     // Đường nối từ tâm bước trước tới tâm bước hiện tại
-    &:not(:first-child)::before {
+    &::before {
       content: '';
       position: absolute;
-      top: 15px;
-      right: 50%;
+      top: 14px;
+      left: -50%;
       width: 100%;
       height: 2px;
       background: $border;
       z-index: 0;
     }
 
-    &.is-done::before {
-      background: $success;
+    &:first-child::before {
+      display: none;
     }
 
+    &.is-done::before,
     &.is-active::before {
       background: $brand;
     }
@@ -223,9 +197,9 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
+    width: 30px;
+    height: 30px;
+    font-size: 12.5px;
     font-weight: 700;
     color: $text-light;
     background: $gray-100;
@@ -234,86 +208,114 @@
     transition:
       background $transition,
       border-color $transition,
-      color $transition,
-      box-shadow $transition;
+      color $transition;
+
+    i {
+      font-size: 11px;
+    }
   }
 
   &__label {
     font-size: 12px;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.35;
     color: $text-light;
   }
 
   &__step.is-done {
     .tracker__dot {
-      color: #fff;
-      background: $success;
-      border-color: $success;
+      color: $brand-ink;
+      background: $brand-soft;
+      border-color: $brand;
     }
 
     .tracker__label {
-      color: $success;
+      color: $text-muted;
     }
   }
 
   &__step.is-active {
     .tracker__dot {
-      color: #fff;
+      color: $white;
       background: $brand;
       border-color: $brand;
-      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+      box-shadow: 0 0 0 4px $brand-soft;
     }
 
     .tracker__label {
-      color: $brand;
+      color: $brand-ink;
     }
   }
 
-  &--order .tracker__label {
-    font-size: 11px;
-  }
+  // Dọc trên mobile
+  @include respond(md) {
+    flex-direction: column;
+    padding: 16px 18px;
 
-  @include respond(sm) {
-    padding: 16px 8px;
+    &__step {
+      flex: none;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+      padding: 6px 0;
+      text-align: left;
+
+      &::before {
+        top: -6px;
+        bottom: auto;
+        left: 14px;
+        width: 2px;
+        height: 12px;
+      }
+    }
+
+    &__dot {
+      flex: none;
+    }
 
     &__label {
-      font-size: 11px;
+      padding-top: 6px;
+      font-size: 12.5px;
     }
   }
 }
 
-// ===== Lưới các khối thông tin =====
+// ===== Lưới khối thông tin =====
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 18px;
+  align-items: start;
 }
 
 .info-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
   padding: 20px;
   background: $white;
   border: 1px solid $border;
   border-radius: $radius-lg;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+
+  @include respond(sm) {
+    padding: 16px;
+  }
 }
 
 .info-card__title {
-  margin-bottom: 14px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  color: $text;
+  color: $navy;
 }
 
 .info-card__empty {
-  font-size: 14px;
+  font-size: 13.5px;
   color: $text-muted;
 }
 
 .info-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
 }
 
 .info-row {
@@ -321,8 +323,12 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid $gray-100;
+  padding: 9px 0;
+  border-bottom: 1px solid $border;
+
+  &:first-child {
+    padding-top: 0;
+  }
 
   &:last-child {
     padding-bottom: 0;
@@ -337,10 +343,12 @@
 
   dd {
     margin: 0;
-    font-size: 14px;
+    min-width: 0;
+    font-size: 13.5px;
     font-weight: 600;
     color: $text;
     text-align: right;
+    overflow-wrap: anywhere;
 
     a {
       color: $brand;
@@ -348,6 +356,7 @@
 
       &:hover {
         text-decoration: underline;
+        text-underline-offset: 2px;
       }
     }
   }
@@ -355,19 +364,33 @@
   &--block {
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: 3px;
 
     dd {
       font-weight: 500;
       line-height: 1.55;
-      color: $text;
       text-align: left;
+    }
+  }
+
+  &--total {
+    padding-top: 12px;
+
+    dt {
+      font-weight: 600;
+      color: $text;
+    }
+
+    dd {
+      font-size: 16px;
+      font-weight: 700;
+      color: $navy;
     }
   }
 }
 
 .info-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: $font-mono;
   font-size: 12px;
   font-weight: 500;
   color: $text-muted;
@@ -380,16 +403,17 @@
   gap: 12px;
 
   > div {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    gap: 1px;
+    min-width: 0;
 
     strong {
-      font-size: 15px;
+      font-size: 14.5px;
       color: $text;
     }
 
     span {
-      font-size: 13px;
+      font-size: 12.5px;
       color: $text-muted;
     }
   }
@@ -399,27 +423,25 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 42px;
-  height: 42px;
-  font-size: 18px;
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
   font-weight: 700;
-  color: $brand;
+  color: $brand-ink;
   background: $brand-soft;
   border-radius: 50%;
 }
 
 // ===== Danh sách dịch vụ trong đơn =====
 .order-items {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  list-style: none;
+  display: grid;
+  gap: 10px;
 }
 
 .order-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 12px;
   background: $gray-50;
   border: 1px solid $border;
@@ -430,10 +452,10 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   overflow: hidden;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: $text-light;
   background: $gray-100;
@@ -459,73 +481,98 @@
 
 .order-item__meta {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: $text-muted;
 }
 
 .order-item__total {
-  font-weight: 700;
-  color: $danger;
-  white-space: nowrap;
-}
-
-// ===== Bảng tóm tắt thanh toán =====
-.order-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
-  background: $gray-50;
-  border: 1px solid $border;
-  border-radius: $radius;
-}
-
-.order-summary__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex: none;
   font-size: 14px;
-  color: $text-muted;
+  font-weight: 700;
+  color: $navy;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
-  span:last-child {
-    font-weight: 600;
-    color: $text;
+// ===== Danh sách đơn dịch vụ của khách (dạng dòng) =====
+.order-list {
+  display: grid;
+  gap: 10px;
+}
+
+.order-item--row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 14px 16px;
+  color: inherit;
+  background: $white;
+  text-decoration: none;
+  transition:
+    border-color $transition,
+    background $transition;
+
+  &:hover {
+    background: $gray-50;
+    border-color: $border-strong;
   }
 
-  &--discount span:last-child {
-    color: $success;
-  }
-
-  &--total {
-    padding-top: 10px;
+  .order-item__total {
     font-size: 15px;
-    color: $text;
-    border-top: 1px dashed $border;
+  }
 
-    strong {
-      font-size: 20px;
-      font-weight: 800;
-      color: $danger;
-    }
+  @include respond(sm) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
   }
 }
 
-// ===== Khối đánh giá dịch vụ =====
+.order-item__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.order-item__code {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: $navy;
+}
+
+.order-item__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: $brand;
+  white-space: nowrap;
+
+  i {
+    font-size: 11px;
+  }
+
+  @include respond(sm) {
+    justify-self: end;
+  }
+}
+
+// ===== Đánh giá dịch vụ =====
 .rating-card {
   display: grid;
   gap: 14px;
-  padding: 22px 24px;
+  padding: 20px 22px;
   background: $white;
   border: 1px solid $border;
   border-radius: $radius-lg;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 .rating-card__title {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  color: $text;
+  color: $navy;
 }
 
 .rating-form {
@@ -534,375 +581,409 @@
 }
 
 .rating-form__hint {
-  font-size: 14px;
+  font-size: 13.5px;
   color: $text-muted;
 }
 
 .rating-stars {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
 .rating-star {
-  padding: 0;
-  font-size: 32px;
+  padding: 4px;
+  font-size: 24px;
   line-height: 1;
-  color: #cbd5e1;
+  color: $border-strong;
   background: none;
   border: none;
+  border-radius: $radius-xs;
   cursor: pointer;
-  transition:
-    color $transition,
-    transform $transition;
+  transition: color $transition;
+
+  &:hover,
+  &.is-active {
+    color: $brand;
+  }
+}
+
+// =====================================================================
+// Trang khách hàng: danh sách yêu cầu
+// =====================================================================
+.req-item--link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
 
   &:hover {
-    transform: scale(1.08);
+    border-color: $border-strong;
   }
 
-  &.is-active {
-    color: #f59e0b;
+  &:hover .req-item__cta {
+    color: $brand-dark;
   }
 }
 
-// ===== Trang hồ sơ cá nhân =====
-.profile-page {
-  display: grid;
-  gap: 20px;
-}
-
-.profile-page__hero {
-  display: flex;
+.req-item__schedule {
+  display: inline-flex;
   align-items: center;
-  gap: 20px;
-  padding: 24px;
-  color: #fff;
-  background: $brand-gradient;
-  border-radius: $radius-lg;
-  box-shadow: 0 10px 30px rgba(49, 46, 129, 0.22);
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $text;
 
-  @include respond(sm) {
-    flex-direction: column;
-    text-align: center;
+  i {
+    font-size: 11px;
+    color: $text-muted;
   }
 }
 
-.profile-page__avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 76px;
-  height: 76px;
-  font-size: 30px;
-  font-weight: 700;
-  color: $brand-dark;
-  background: #fff;
-  border-radius: 50%;
+.req-item__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $brand;
+  white-space: nowrap;
+
+  i {
+    font-size: 10px;
+  }
 }
 
-.profile-page__identity {
+.empty-block {
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 20px;
+  text-align: center;
 
-  h1 {
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.3px;
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+    color: $text-muted;
+    background: $gray-100;
+    border-radius: 50%;
   }
 
   p {
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.82);
+    max-width: 40ch;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: $text-muted;
   }
 }
 
-.profile-page__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.profile-page__role {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 999px;
-}
-
-.profile-page__grid {
+// =====================================================================
+// Điểm thưởng (tab của khách hàng)
+// =====================================================================
+.loyalty {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
-  align-items: start;
-}
 
-.profile-page__email {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  font-size: 14px;
-
-  strong {
-    color: $text;
-  }
-}
-
-.profile-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-// ===== Hệ thống Điểm thưởng (Loyalty Points) =====
-.loyalty-points-badge {
-  background: #f59e0b !important;
-  color: #fff !important;
-  font-weight: 700;
-}
-
-.loyalty-container {
-  display: grid;
-  gap: 24px;
-}
-
-.loyalty-card {
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%);
-  color: #fff;
-  border: none;
-  box-shadow: 0 10px 25px rgba(49, 46, 129, 0.15);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 24px;
-  }
-
-  &__icon {
-    width: 48px;
-    height: 48px;
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 12px;
+  &__card {
     display: grid;
-    place-items: center;
-    font-size: 24px;
-    flex-shrink: 0;
+    gap: 14px;
+    padding: 24px;
+    color: $gray-100;
+    background: $navy;
+    border-radius: $radius-lg;
+
+    @include respond(sm) {
+      padding: 20px;
+    }
   }
 
-  &__title {
-    color: #fff;
-    font-size: 20px;
-    font-weight: 700;
-    margin: 0 0 4px;
+  &__eyebrow {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: $text-light;
   }
 
-  &__desc {
-    color: #c7d2fe;
-    font-size: 13px;
-    margin: 0;
-  }
-
-  &__points {
+  &__balance {
     display: flex;
     align-items: baseline;
-    gap: 10px;
-    padding: 16px 20px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: $radius;
-    margin-bottom: 24px;
-  }
+    gap: 8px;
 
-  &__number {
-    font-size: 40px;
-    font-weight: 800;
-    color: #fbbf24;
-    line-height: 1;
-  }
+    strong {
+      font-family: $font-head;
+      font-size: clamp(38px, 7vw, 52px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: $brand-border;
+      font-variant-numeric: tabular-nums;
+    }
 
-  &__unit {
-    font-size: 16px;
-    font-weight: 600;
-    color: #e0e7ff;
+    span {
+      font-size: 14px;
+      font-weight: 500;
+      color: $text-light;
+    }
   }
 
   &__equiv {
-    margin-left: auto;
-    font-size: 16px;
-    font-weight: 700;
-    color: #4ade80;
-    background: rgba(0, 0, 0, 0.2);
-    padding: 4px 12px;
-    border-radius: 999px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: $text-light;
   }
 
   &__rules {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
 
-    @media (min-width: 768px) {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
-}
-
-.loyalty-rule-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 12px 14px;
-  border-radius: $radius-sm;
-
-  &__icon {
-    font-size: 18px;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  strong {
-    display: block;
-    font-size: 13px;
-    color: #fff;
-    margin-bottom: 2px;
-  }
-
-  p {
-    font-size: 12px;
-    color: #c7d2fe;
-    margin: 0;
-    line-height: 1.4;
-  }
-}
-
-.loyalty-logs-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.loyalty-log-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  background: #f8fafc;
-  border: 1px solid $border;
-  border-radius: $radius;
-  transition: background $transition;
-
-  &:hover {
-    background: #fff;
-  }
-
-  &__icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    font-size: 18px;
-    background: #f1f5f9;
-    flex-shrink: 0;
-
-    &--earn {
-      background: #dcfce7;
-    }
-
-    &--redeem {
-      background: #fef3c7;
-    }
-
-    &--refund,
-    &--refund_redeem {
-      background: #fee2e2;
+    @include respond(md) {
+      grid-template-columns: 1fr;
+      gap: 10px;
     }
   }
 
-  &__info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  &__title {
-    font-size: 14px;
-    font-weight: 600;
-    color: $navy;
-    display: block;
-    margin-bottom: 3px;
-  }
-
-  &__meta {
-    font-size: 12px;
-    color: $text-muted;
+  &__rule {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.5;
 
-    a {
-      color: $brand;
-      font-weight: 500;
-      text-decoration: underline;
+    i {
+      flex: none;
+      margin-top: 3px;
+      font-size: 13px;
+      color: $brand-border;
     }
+  }
+}
+
+.loyalty-table-wrap {
+  overflow-x: auto;
+}
+
+.loyalty-table {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+
+  th {
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    color: $text-muted;
+    border-bottom: 1px solid $border;
+  }
+
+  td {
+    padding: 10px;
+    color: $text;
+    border-bottom: 1px solid $border;
+    vertical-align: top;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  &__time {
+    color: $text-muted;
+    white-space: nowrap;
   }
 
   &__points {
-    font-size: 16px;
-    font-weight: 800;
-    flex-shrink: 0;
+    text-align: right;
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a {
+    display: inline-block;
+    margin-top: 2px;
+    color: $brand;
+    font-weight: 500;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 }
 
-// Form dùng điểm thưởng lúc đặt hàng
-.loyalty-redeem-field {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: $radius-sm;
-  padding: 12px 14px;
-  margin-top: 10px;
-
-  label {
-    font-size: 13px;
-    color: #92400e;
-    margin-bottom: 8px;
-    display: block;
-  }
-}
-
-.loyalty-available {
-  color: #b45309;
-}
-
-.loyalty-redeem-row {
+// =====================================================================
+// Hồ sơ cá nhân
+// =====================================================================
+.profile-hero {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-lg;
 
-  input {
-    flex: 1;
-    border: 1px solid #d97706 !important;
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 13px;
-    background: #fff;
+  @include respond(sm) {
+    flex-wrap: wrap;
+    padding: 16px;
   }
 }
 
-.loyalty-redeem-note {
-  font-size: 12px;
-  color: #b45309;
-  margin: 6px 0 0;
-  font-weight: 500;
+.profile-hero__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+  font-weight: 700;
+  color: $brand-ink;
+  background: $brand-soft;
+  border: 1px solid $brand-border;
+  border-radius: 50%;
+}
+
+.profile-hero__identity {
+  flex: 1;
+  min-width: 0;
+
+  h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: $navy;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  p {
+    margin-top: 2px;
+    font-size: 13.5px;
+    color: $text-muted;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.profile-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+  justify-content: flex-end;
+
+  @include respond(md) {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.profile-hero__role {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: $text-muted;
+  background: $gray-100;
+  border-radius: $radius-pill;
+}
+
+.profile-hero__verify {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  border-radius: $radius-pill;
+
+  i {
+    font-size: 10px;
+  }
+
+  &.is-ok {
+    color: $success;
+    background: $success-soft;
+  }
+
+  &.is-pending {
+    color: $danger;
+    background: $danger-soft;
+  }
+}
+
+.profile-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+
+  @media (min-width: 900px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  }
+}
+
+.profile-side {
+  display: grid;
+  gap: 20px;
+}
+
+.profile-email {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: $text;
+  background: $gray-50;
+  border-radius: $radius-sm;
+  overflow-wrap: anywhere;
+
+  i {
+    flex: none;
+    font-size: 12px;
+    color: $text-muted;
+  }
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-points {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  color: $text-muted;
+
+  strong {
+    font-family: $font-head;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    color: $navy;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.profile-points__hint {
+  font-size: 12.5px;
+  color: $text-muted;
 }
 

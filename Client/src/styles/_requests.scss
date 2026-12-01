@@ -4,9 +4,10 @@
 // ===== Bố cục chung trang dashboard nội dung =====
 .page {
   width: 100%;
-  max-width: 960px;
+  max-width: 1040px;
   display: grid;
-  gap: 24px;
+  gap: 20px;
+  align-content: start;
 }
 
 // Trang nội dung đặt trực tiếp trong MainLayout (hồ sơ, giỏ hàng, kết quả
@@ -14,47 +15,77 @@
 .main-content > .page {
   align-self: center;
   margin: 0 auto;
-  padding: 40px 24px 56px;
+  padding: 40px 24px 64px;
 
   @include respond(sm) {
-    padding: 24px 16px 40px;
+    padding: 24px 16px 48px;
   }
 }
 
+.page__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $text-muted;
+}
+
 .page__header {
+  display: grid;
+  gap: 6px;
+
   h1 {
-    margin-bottom: 4px;
     font-size: 24px;
     font-weight: 700;
-    letter-spacing: -0.3px;
-    color: $text;
+    color: $navy;
+
+    @include respond(sm) {
+      font-size: 21px;
+    }
   }
 
   p {
-    font-size: 15px;
+    font-size: 14px;
+    line-height: 1.55;
     color: $text-muted;
   }
 }
 
 // ===== Thẻ nội dung =====
 .card {
-  padding: 24px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 22px;
   background: $white;
   border: 1px solid $border;
   border-radius: $radius-lg;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+
+  @include respond(sm) {
+    padding: 18px;
+  }
 }
 
 .card__title {
-  margin-bottom: 16px;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
   font-weight: 700;
-  color: $text;
+  color: $navy;
+
+  i {
+    font-size: 14px;
+    color: $text-muted;
+  }
 }
 
 .card__empty {
-  padding: 10px 0;
-  font-size: 14px;
+  padding: 8px 0;
+  font-size: 13.5px;
   line-height: 1.6;
   color: $text-muted;
 }
@@ -63,7 +94,7 @@
 .req-grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 24px;
+  gap: 20px;
   align-items: start;
 
   @include respond(md) {
@@ -76,52 +107,75 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  font-size: 12px;
+  padding: 3px 9px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.6;
   white-space: nowrap;
-  border-radius: 999px;
+  color: $text-muted;
+  background: $gray-100;
+  border-radius: $radius-pill;
 
-  &::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
+  i {
+    font-size: 10px;
   }
 
-  &--pending {
-    color: #b45309;
-    background: #fef3c7;
+  &--pending,
+  &--open,
+  &--unpaid {
+    color: $warning;
+    background: $warning-soft;
   }
 
   &--assigned {
-    color: #1d4ed8;
-    background: #dbeafe;
+    color: $info;
+    background: $info-soft;
   }
 
   &--in_progress {
-    color: #7c3aed;
-    background: #ede9fe;
+    color: $brand-ink;
+    background: $brand-soft;
   }
 
-  &--done {
-    color: #15803d;
-    background: #dcfce7;
+  &--done,
+  &--resolved,
+  &--confirmed,
+  &--paid,
+  &--active {
+    color: $success;
+    background: $success-soft;
+  }
+
+  &--failed,
+  &--rejected {
+    color: $danger;
+    background: $danger-soft;
+  }
+
+  &--cancelled {
+    color: $text-muted;
+    background: $gray-100;
   }
 }
 
 // ===== Danh sách yêu cầu =====
 .req-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .req-item {
+  display: grid;
+  gap: 6px;
   padding: 14px 16px;
-  background: $gray-50;
+  background: $white;
   border: 1px solid $border;
   border-radius: $radius;
+  transition: border-color $transition;
+
+  &:hover {
+    border-color: $border-strong;
+  }
 
   &__top {
     display: flex;
@@ -130,23 +184,21 @@
     gap: 12px;
 
     strong {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 600;
-      color: $text;
+      color: $navy;
     }
   }
 
   &__issue {
-    margin-top: 6px;
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.55;
     color: $text;
   }
 
   &__meta {
-    margin-top: 8px;
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 12.5px;
+    line-height: 1.55;
     color: $text-muted;
   }
 
@@ -155,9 +207,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 12px;
+    margin-top: 4px;
     padding-top: 10px;
-    border-top: 1px dashed $border;
+    border-top: 1px solid $border;
   }
 
   &__date {
@@ -166,8 +218,11 @@
   }
 
   &__staff {
-    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
     font-weight: 600;
-    color: $brand;
+    color: $text;
   }
 }

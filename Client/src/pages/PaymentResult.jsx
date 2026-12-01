@@ -14,45 +14,59 @@ export default function PaymentResult({ status = 'success' }) {
     ''
   const simulated = params.get('simulated') === '1'
   const success = status === 'success'
-  const paid = success && !simulated
+  const simulatedSuccess = simulated && success
+
+  const state = simulatedSuccess ? 'simulated' : success ? 'success' : 'cancelled'
+
+  const heading =
+    state === 'simulated'
+      ? 'Thanh toán mô phỏng'
+      : state === 'success'
+        ? 'Thanh toán thành công'
+        : 'Thanh toán đã hủy'
+
+  const description =
+    state === 'simulated'
+      ? 'Cổng thanh toán chưa cấu hình nên chưa trừ tiền.'
+      : state === 'success'
+        ? 'Kỹ thuật viên sẽ liên hệ xác nhận thời gian.'
+        : 'Bạn có thể thanh toán lại hoặc chọn hình thức khác.'
+
+  const alertTone =
+    state === 'simulated' ? 'alert--info' : state === 'success' ? 'alert--success' : 'alert--error'
+
+  const alertIcon =
+    state === 'simulated'
+      ? 'fa-circle-info'
+      : state === 'success'
+        ? 'fa-circle-check'
+        : 'fa-circle-xmark'
+
+  const alertText =
+    state === 'simulated'
+      ? 'Chưa có khoản thanh toán thật nào được thực hiện.'
+      : state === 'success'
+        ? 'Giao dịch đã hoàn tất.'
+        : 'Bạn đã hủy phiên thanh toán.'
 
   return (
-    <div className="page">
+    <div className="page payment-result">
       <header className="page__header">
-        <h1>
-          {simulated && success
-            ? 'Thanh toán mô phỏng'
-            : success
-              ? 'Thanh toán thành công'
-              : 'Thanh toán đã hủy'}
-        </h1>
-        <p>
-          {simulated && success
-            ? 'Cổng thanh toán chưa được cấu hình trên server nên giao dịch này chỉ mô phỏng, chưa trừ tiền. Vui lòng chọn COD hoặc liên hệ quản trị viên.'
-            : success
-              ? 'Cảm ơn bạn! Giao dịch đã được ghi nhận. Kỹ thuật viên sẽ liên hệ xác nhận thời gian đến sửa chữa.'
-              : 'Giao dịch chưa hoàn tất. Bạn có thể thanh toán lại hoặc chọn hình thức thanh toán khác.'}
-        </p>
+        <h1>{heading}</h1>
+        <p>{description}</p>
       </header>
 
-      <div
-        className={`alert ${paid ? 'alert--success' : 'alert--error'}`}
-        role="status"
-        style={{ marginBottom: 16 }}
-      >
+      <div className={`alert ${alertTone}`} role="status">
+        <i className={`fa-solid ${alertIcon}`} aria-hidden="true" />
         <span>
-          {simulated && success
-            ? 'Chưa có khoản thanh toán thật nào được thực hiện.'
-            : success
-              ? 'Thanh toán đã hoàn tất.'
-              : 'Bạn đã hủy phiên thanh toán.'}
-          {orderId ? ` Mã đơn dịch vụ: #${orderId}` : ''}
+          {alertText}
+          {orderId ? ` Mã đơn: #${orderId}` : ''}
         </span>
       </div>
 
-      <div className="form__actions">
+      <div className="payment-result__actions">
         <Link to="/customer" className="btn btn--primary">
-          Xem đơn dịch vụ của tôi
+          Xem đơn dịch vụ
         </Link>
         <Link to="/services" className="btn btn--outline">
           Tiếp tục chọn dịch vụ

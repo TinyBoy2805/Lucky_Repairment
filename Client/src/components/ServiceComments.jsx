@@ -136,68 +136,61 @@ export default function ServiceComments({ serviceId, user }) {
   }
 
   return (
-    <section className="service-section-box service-qa-section">
-      <div className="service-section-box__header">
-        <h2>Hỏi Đáp & Bình Luận ({comments.length})</h2>
-        <p>Thắc mắc về dịch vụ sửa chữa này? Hãy để lại câu hỏi để được kỹ thuật viên hỗ trợ nhanh nhất.</p>
-      </div>
+    <section className="service-block service-qa">
+      <h2 className="service-block__title">Hỏi đáp ({comments.length})</h2>
 
-      {/* Form đăng câu hỏi mới */}
-      <div className="qa-form-card">
-        {user ? (
-          <form onSubmit={handleCreateComment} className="qa-form">
-            <div className="qa-form__header">
-              <span className="qa-form__user">
-                Đặt câu hỏi với tư cách <strong>{user.displayName || user.email}</strong>
-              </span>
+      {user ? (
+        <form onSubmit={handleCreateComment} className="qa-form">
+          <p className="qa-form__meta">
+            Hỏi với tư cách <strong>{user.displayName || user.email}</strong>
+          </p>
+          <div className="field">
+            <div className="field__control">
+              <textarea
+                rows="2"
+                aria-label="Nội dung câu hỏi"
+                placeholder="Câu hỏi của bạn về dịch vụ này…"
+                value={newContent}
+                onChange={(e) => {
+                  setNewContent(e.target.value)
+                  setFormError('')
+                }}
+                disabled={submitting}
+              />
             </div>
-            <div className="field">
-              <div className="field__control">
-                <textarea
-                  rows="3"
-                  placeholder="Bạn có câu hỏi hoặc cần tư vấn về dịch vụ này? Đặt câu hỏi tại đây..."
-                  value={newContent}
-                  onChange={(e) => {
-                    setNewContent(e.target.value)
-                    setFormError('')
-                  }}
-                  disabled={submitting}
-                />
-              </div>
-              {formError && <span className="field__error">{formError}</span>}
-            </div>
-            <div className="qa-form__actions">
-              <button
-                type="submit"
-                className="btn btn--primary btn--sm"
-                disabled={submitting || !newContent.trim()}
-              >
-                {submitting ? 'Đang gửi câu hỏi…' : 'Gửi câu hỏi'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="qa-login-prompt">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="22" height="22">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <p>
-              Vui lòng <Link to="/login" className="text-brand">đăng nhập</Link> để đặt câu hỏi hoặc trao đổi cùng kỹ thuật viên.
-            </p>
+            {formError && <span className="field__error">{formError}</span>}
           </div>
-        )}
-      </div>
+          <div className="qa-form__actions">
+            <button
+              type="submit"
+              className="btn btn--primary btn--sm"
+              disabled={submitting || !newContent.trim()}
+            >
+              {submitting ? 'Đang gửi…' : 'Gửi câu hỏi'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="qa-login">
+          <i className="fa-solid fa-comments" aria-hidden="true" />
+          <p>
+            <Link to="/login">Đăng nhập</Link> để đặt câu hỏi.
+          </p>
+        </div>
+      )}
 
-      {/* Danh sách bình luận */}
-      <div className="qa-comments-list">
+      <div className="qa-list">
         {loading ? (
-          <p className="card__empty">Đang tải bình luận…</p>
+          <p className="qa-loading">Đang tải bình luận…</p>
         ) : error ? (
-          <div className="alert alert--error">{error}</div>
+          <div className="alert alert--error" role="alert">
+            <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
         ) : comments.length === 0 ? (
           <div className="qa-empty">
-            <p>Chưa có câu hỏi nào về dịch vụ này.</p>
-            <span>Hãy là người đầu tiên đặt câu hỏi để nhận tư vấn từ kỹ thuật viên!</span>
+            <i className="fa-solid fa-comments" aria-hidden="true" />
+            <span>Chưa có câu hỏi nào.</span>
           </div>
         ) : (
           comments.map((comment) => {
@@ -207,137 +200,144 @@ export default function ServiceComments({ serviceId, user }) {
             const isReplying = activeReplyId === comment.id
 
             return (
-              <div key={comment.id} className="qa-comment-item">
-                <div className="qa-comment-main">
-                  {/* Avatar */}
-                  <div className={`qa-avatar qa-avatar--${comment.authorRole || 'customer'}`}>
-                    {(comment.authorName || 'U').charAt(0).toUpperCase()}
+              <article key={comment.id} className="qa-comment">
+                <div className={`qa-avatar qa-avatar--${comment.authorRole || 'customer'}`}>
+                  {(comment.authorName || 'U').charAt(0).toUpperCase()}
+                </div>
+
+                <div className="qa-comment__body">
+                  <div className="qa-meta">
+                    <span className="qa-author">{comment.authorName}</span>
+                    {getRoleBadge(comment.authorRole)}
+                    <span className="qa-time">{fmtDateTime(comment.createdAt)}</span>
                   </div>
 
-                  <div className="qa-comment-body">
-                    <div className="qa-comment-meta">
-                      <span className="qa-author-name">{comment.authorName}</span>
-                      {getRoleBadge(comment.authorRole)}
-                      <span className="qa-time">{fmtDateTime(comment.createdAt)}</span>
-                    </div>
+                  <p className="qa-content">{comment.content}</p>
 
-                    <p className="qa-content">{comment.content}</p>
-
-                    <div className="qa-comment-actions">
-                      {user && (
-                        <button
-                          type="button"
-                          className="qa-btn-action"
-                          onClick={() => {
-                            if (isReplying) {
-                              setActiveReplyId(null)
-                              setReplyContent('')
-                            } else {
-                              setActiveReplyId(comment.id)
-                              setReplyContent('')
-                              setReplyError('')
-                            }
-                          }}
-                        >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-                            <polyline points="9 17 4 12 9 7" />
-                            <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
-                          </svg>
-                          {isReplying ? 'Đóng' : 'Trả lời'}
-                        </button>
-                      )}
-
-                      {canDelete && (
-                        <button
-                          type="button"
-                          className="qa-btn-action qa-btn-action--danger"
-                          onClick={() => handleDelete(comment.id)}
-                          disabled={deletingId === comment.id}
-                        >
-                          {deletingId === comment.id ? 'Đang xoá…' : 'Xoá'}
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Inline reply form */}
-                    {isReplying && (
-                      <div className="qa-reply-form">
-                        <textarea
-                          rows="2"
-                          placeholder={`Trả lời @${comment.authorName}...`}
-                          value={replyContent}
-                          onChange={(e) => {
-                            setReplyContent(e.target.value)
+                  <div className="qa-actions">
+                    {user && (
+                      <button
+                        type="button"
+                        className="qa-icon-btn"
+                        aria-label={isReplying ? 'Đóng ô trả lời' : 'Trả lời bình luận'}
+                        title={isReplying ? 'Đóng' : 'Trả lời'}
+                        onClick={() => {
+                          if (isReplying) {
+                            setActiveReplyId(null)
+                            setReplyContent('')
+                          } else {
+                            setActiveReplyId(comment.id)
+                            setReplyContent('')
                             setReplyError('')
-                          }}
-                          disabled={replySubmitting}
-                          autoFocus
+                          }
+                        }}
+                      >
+                        <i
+                          className={`fa-solid ${isReplying ? 'fa-xmark' : 'fa-reply'}`}
+                          aria-hidden="true"
                         />
-                        {replyError && <span className="field__error">{replyError}</span>}
-                        <div className="qa-reply-form__actions">
-                          <button
-                            type="button"
-                            className="btn btn--outline btn--sm"
-                            onClick={() => {
-                              setActiveReplyId(null)
-                              setReplyContent('')
+                      </button>
+                    )}
+
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="qa-icon-btn qa-icon-btn--danger"
+                        aria-label="Xoá bình luận"
+                        title="Xoá"
+                        onClick={() => handleDelete(comment.id)}
+                        disabled={deletingId === comment.id}
+                      >
+                        <i className="fa-solid fa-trash" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  {isReplying && (
+                    <div className="qa-reply-form">
+                      <div className="field">
+                        <div className="field__control">
+                          <textarea
+                            rows="2"
+                            aria-label={`Trả lời ${comment.authorName}`}
+                            placeholder={`Trả lời @${comment.authorName}…`}
+                            value={replyContent}
+                            onChange={(e) => {
+                              setReplyContent(e.target.value)
+                              setReplyError('')
                             }}
                             disabled={replySubmitting}
-                          >
-                            Hủy
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--primary btn--sm"
-                            onClick={() => handleSendReply(comment.id)}
-                            disabled={replySubmitting || !replyContent.trim()}
-                          >
-                            {replySubmitting ? 'Đang gửi…' : 'Gửi câu trả lời'}
-                          </button>
+                            autoFocus
+                          />
                         </div>
+                        {replyError && <span className="field__error">{replyError}</span>}
                       </div>
-                    )}
+                      <div className="qa-reply-form__actions">
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => {
+                            setActiveReplyId(null)
+                            setReplyContent('')
+                          }}
+                          disabled={replySubmitting}
+                        >
+                          Huỷ
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--sm"
+                          onClick={() => handleSendReply(comment.id)}
+                          disabled={replySubmitting || !replyContent.trim()}
+                        >
+                          {replySubmitting ? 'Đang gửi…' : 'Gửi'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                    {/* Danh sách Replies */}
-                    {comment.replies && comment.replies.length > 0 && (
-                      <div className="qa-replies-list">
-                        {comment.replies.map((reply) => {
-                          const canDeleteReply =
-                            user?.uid === reply.authorUid || user?.role === 'admin'
+                  {comment.replies && comment.replies.length > 0 && (
+                    <div className="qa-replies">
+                      {comment.replies.map((reply) => {
+                        const canDeleteReply =
+                          user?.uid === reply.authorUid || user?.role === 'admin'
 
-                          return (
-                            <div key={reply.id} className="qa-reply-item">
-                              <div className={`qa-avatar qa-avatar--sm qa-avatar--${reply.authorRole || 'customer'}`}>
-                                {(reply.authorName || 'U').charAt(0).toUpperCase()}
-                              </div>
-                              <div className="qa-reply-body">
-                                <div className="qa-comment-meta">
-                                  <span className="qa-author-name">{reply.authorName}</span>
-                                  {getRoleBadge(reply.authorRole)}
-                                  <span className="qa-time">{fmtDateTime(reply.createdAt)}</span>
-                                </div>
-                                <p className="qa-content">{reply.content}</p>
-                                {canDeleteReply && (
-                                  <div className="qa-comment-actions">
-                                    <button
-                                      type="button"
-                                      className="qa-btn-action qa-btn-action--danger"
-                                      onClick={() => handleDelete(reply.id, comment.id)}
-                                      disabled={deletingId === reply.id}
-                                    >
-                                      {deletingId === reply.id ? 'Đang xoá…' : 'Xoá'}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
+                        return (
+                          <div key={reply.id} className="qa-reply">
+                            <div
+                              className={`qa-avatar qa-avatar--sm qa-avatar--${reply.authorRole || 'customer'}`}
+                            >
+                              {(reply.authorName || 'U').charAt(0).toUpperCase()}
                             </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
+                            <div className="qa-reply__body">
+                              <div className="qa-meta">
+                                <span className="qa-author">{reply.authorName}</span>
+                                {getRoleBadge(reply.authorRole)}
+                                <span className="qa-time">{fmtDateTime(reply.createdAt)}</span>
+                              </div>
+                              <p className="qa-content">{reply.content}</p>
+                              {canDeleteReply && (
+                                <div className="qa-actions">
+                                  <button
+                                    type="button"
+                                    className="qa-icon-btn qa-icon-btn--danger"
+                                    aria-label="Xoá trả lời"
+                                    title="Xoá"
+                                    onClick={() => handleDelete(reply.id, comment.id)}
+                                    disabled={deletingId === reply.id}
+                                  >
+                                    <i className="fa-solid fa-trash" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
+              </article>
             )
           })
         )}

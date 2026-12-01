@@ -6,35 +6,6 @@ import { authErrorMessage } from '../lib/authErrors.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const successIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-    <path d="m9 11 3 3L22 4" />
-  </svg>
-)
-
-const backIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m12 19-7-7 7-7M19 12H5" />
-  </svg>
-)
-
 export default function ForgotPassword() {
   const { resetPassword } = useAuth()
 
@@ -73,25 +44,21 @@ export default function ForgotPassword() {
   return (
     <>
       <Link className="auth__back" to="/login">
-        {backIcon}
+        <i className="fa-solid fa-arrow-left" aria-hidden="true" />
         Quay lại đăng nhập
       </Link>
 
       <header className="auth__header">
         <h1>Quên mật khẩu?</h1>
-        <p>
-          Nhập email đã đăng ký, chúng tôi sẽ gửi cho bạn đường dẫn để đặt lại
-          mật khẩu.
-        </p>
+        <p>Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
       </header>
 
       {sent ? (
         <>
           <div className="alert alert--success" role="status">
-            {successIcon}
+            <i className="fa-solid fa-circle-check" aria-hidden="true" />
             <span>
-              Đã gửi hướng dẫn đặt lại mật khẩu tới <strong>{email}</strong>.
-              Vui lòng kiểm tra hộp thư của bạn.
+              Đã gửi liên kết đặt lại mật khẩu tới <strong>{email}</strong>.
             </span>
           </div>
 
@@ -132,7 +99,7 @@ export default function ForgotPassword() {
               type="submit"
               disabled={busy}
             >
-              {busy ? 'Đang gửi...' : 'Gửi link đặt lại mật khẩu'}
+              {busy ? 'Đang gửi...' : 'Gửi liên kết đặt lại'}
             </button>
           </form>
 

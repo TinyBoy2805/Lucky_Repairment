@@ -29,7 +29,7 @@ export default function Report() {
 
     const nextErrors = {}
     if (!form.targetId.trim()) nextErrors.targetId = 'Vui lòng nhập mã đối tượng bị báo cáo.'
-    if (!form.reason.trim()) nextErrors.reason = 'Vui lòng nhập lý do báo cáo.'
+    if (!form.reason.trim()) nextErrors.reason = 'Vui lòng nhập nội dung báo cáo.'
 
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
@@ -48,9 +48,9 @@ export default function Report() {
         token,
       )
       setForm({ targetType: 'user', targetId: '', reason: '', description: '' })
-      setSuccess('Báo cáo của bạn đã được gửi. Ban quản trị sẽ xem xét sớm nhất.')
+      setSuccess('Đã gửi báo cáo.')
     } catch (err) {
-      setError(err.message || 'Báo cáo thất bại. Vui lòng thử lại.')
+      setError(err.message || 'Báo cáo thất bại, bạn thử lại sau.')
     } finally {
       setBusy(false)
     }
@@ -59,88 +59,99 @@ export default function Report() {
   if (!user) return null
 
   return (
-    <div className="page">
+    <div className="page report">
       <header className="page__header">
         <h1>Báo cáo</h1>
-        <p>Gửi báo cáo về shop, khách hàng hoặc đơn hàng có dấu hiệu vi phạm.</p>
+        <p>Gửi báo cáo về shop, khách hàng hoặc đơn hàng vi phạm.</p>
       </header>
 
       {error && (
-        <div className="alert alert--error" role="alert" style={{ marginBottom: 16 }}>
+        <div className="alert alert--error" role="alert">
+          <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
       {success && (
-        <div className="alert alert--success" role="status" style={{ marginBottom: 16 }}>
+        <div className="alert alert--success" role="status">
+          <i className="fa-solid fa-circle-check" aria-hidden="true" />
           <span>{success}</span>
         </div>
       )}
+      {busy && (
+        <div className="alert alert--info" role="status">
+          <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+          <span>Đang gửi báo cáo.</span>
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} className="form" noValidate>
-        <div className="field">
-          <label htmlFor="report-target">Đối tượng báo cáo</label>
-          <div className="field__control">
-            <select
-              id="report-target"
-              value={form.targetType}
-              onChange={(e) => update('targetType', e.target.value)}
-            >
-              <option value="user">Người dùng / Shop</option>
-              <option value="request">Đơn hàng</option>
-            </select>
+      <form onSubmit={handleSubmit} className="form report__form" noValidate>
+        <div className="report__row">
+          <div className="field">
+            <label htmlFor="report-target">Loại báo cáo</label>
+            <div className="field__control">
+              <select
+                id="report-target"
+                value={form.targetType}
+                onChange={(e) => update('targetType', e.target.value)}
+              >
+                <option value="user">Người dùng / Shop</option>
+                <option value="request">Đơn hàng</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="report-target-id">
+              {form.targetType === 'request' ? 'Mã đơn hàng *' : 'Mã người dùng *'}
+            </label>
+            <div className="field__control">
+              <input
+                id="report-target-id"
+                type="text"
+                placeholder={form.targetType === 'request' ? 'VD: -Nxyz123' : 'VD: uid khách hàng'}
+                value={form.targetId}
+                onChange={(e) => update('targetId', e.target.value)}
+              />
+            </div>
+            {errors.targetId && (
+              <span className="field__error">
+                <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+                {errors.targetId}
+              </span>
+            )}
           </div>
         </div>
 
         <div className="field">
-          <label htmlFor="report-target-id">
-            {form.targetType === 'request' ? 'Mã đơn hàng *' : 'Mã người dùng *'}
-          </label>
+          <label htmlFor="report-reason">Nội dung *</label>
           <div className="field__control">
-            <input
-              id="report-target-id"
-              type="text"
-              placeholder={form.targetType === 'request' ? 'VD: -Nxyz123' : 'VD: uid khách hàng'}
-              value={form.targetId}
-              onChange={(e) => update('targetId', e.target.value)}
-            />
-          </div>
-          {errors.targetId && <span className="field__error">{errors.targetId}</span>}
-        </div>
-
-        <div className="field">
-          <label htmlFor="report-reason">Lý do *</label>
-          <div className="field__control">
-            <input
+            <textarea
               id="report-reason"
-              type="text"
-              placeholder="Ví dụ: Kém chất lượng, thái độ tệ…"
+              rows="4"
+              placeholder="Mô tả vấn đề bạn gặp phải"
               value={form.reason}
               onChange={(e) => update('reason', e.target.value)}
             />
           </div>
-          {errors.reason && <span className="field__error">{errors.reason}</span>}
-        </div>
-
-        <div className="field">
-          <label htmlFor="report-desc">Mô tả chi tiết (tùy chọn)</label>
-          <div className="field__control">
-            <textarea
-              id="report-desc"
-              rows="3"
-              placeholder="Chi tiết thêm về vụ việc…"
-              value={form.description}
-              onChange={(e) => update('description', e.target.value)}
-            />
-          </div>
+          {errors.reason && (
+            <span className="field__error">
+              <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+              {errors.reason}
+            </span>
+          )}
         </div>
 
         <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={busy}>
-            {busy ? 'Đang gửi…' : 'Gửi báo cáo'}
-          </button>
           <Link to="/customer" className="btn btn--outline">
             Quay lại
           </Link>
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            <i
+              className={`fa-solid ${busy ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}
+              aria-hidden="true"
+            />
+            {busy ? 'Đang gửi' : 'Gửi báo cáo'}
+          </button>
         </div>
       </form>
     </div>

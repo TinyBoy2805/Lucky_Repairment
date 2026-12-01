@@ -89,12 +89,13 @@ export default function AdminReports() {
   }
 
   const shownError = actionError || error
+  const openOnPage = reports.filter((report) => report.status === 'open').length
 
   return (
     <div className="page">
       <header className="page__header">
         <h1>Báo cáo</h1>
-        <p>Xem các báo cáo từ người dùng và xử lý hoặc từ chối chúng.</p>
+        <p>Xử lý báo cáo do người dùng gửi.</p>
       </header>
 
       {shownError && (
@@ -109,19 +110,63 @@ export default function AdminReports() {
         </div>
       )}
 
+      {data && (
+        <div className="stat-grid">
+          <div className="stat">
+            <span className="stat__label">
+              <i className="fa-solid fa-flag" aria-hidden="true" />
+              Kết quả lọc
+            </span>
+            <strong className="stat__value">{data.total ?? 0}</strong>
+            <span className="stat__meta">{reports.length} trên trang này</span>
+          </div>
+          <div className="stat">
+            <span className="stat__label">
+              <i className="fa-solid fa-layer-group" aria-hidden="true" />
+              Trang
+            </span>
+            <strong className="stat__value">
+              {data.page ?? 1}/{data.totalPages ?? 1}
+            </strong>
+            <span className="stat__meta">{PAGE_SIZE} báo cáo mỗi trang</span>
+          </div>
+          <div className="stat">
+            <span className="stat__label">
+              <i className="fa-solid fa-inbox" aria-hidden="true" />
+              Đang mở
+            </span>
+            <strong className="stat__value">{openOnPage}</strong>
+            <span className="stat__meta">trên trang này</span>
+          </div>
+        </div>
+      )}
+
+      <div className="admin-charts">
+        <StatsColumnChart />
+        <StatsPieChart />
+      </div>
+
       <section className="card">
         <div className="toolbar">
+          <label className="sr-only" htmlFor="rep-search">
+            Tìm báo cáo
+          </label>
           <input
+            id="rep-search"
             className="admin-input"
             type="search"
-            placeholder="Tìm theo lý do, người gửi, đối tượng…"
+            placeholder="Tìm lý do, người gửi, đối tượng…"
             value={keyword}
             onChange={(event) => {
               setKeyword(event.target.value)
               setPage(1)
             }}
           />
+          <label className="sr-only" htmlFor="rep-status">
+            Trạng thái
+          </label>
           <select
+            id="rep-status"
             className="admin-select"
             value={status}
             onChange={(event) => {
@@ -135,7 +180,11 @@ export default function AdminReports() {
               </option>
             ))}
           </select>
+          <label className="sr-only" htmlFor="rep-target">
+            Đối tượng
+          </label>
           <select
+            id="rep-target"
             className="admin-select"
             value={targetType}
             onChange={(event) => {
@@ -154,6 +203,7 @@ export default function AdminReports() {
             <input
               className="admin-input"
               type="date"
+              aria-label="Từ ngày"
               value={from}
               onChange={(event) => {
                 setFrom(event.target.value)
@@ -166,6 +216,7 @@ export default function AdminReports() {
             <input
               className="admin-input"
               type="date"
+              aria-label="Đến ngày"
               value={to}
               onChange={(event) => {
                 setTo(event.target.value)
@@ -173,22 +224,18 @@ export default function AdminReports() {
               }}
             />
           </label>
-          <button className="btn btn--outline btn--sm" type="button" onClick={resetFilters}>
-            Xoá bộ lọc
+          <button
+            className="btn btn--outline btn--sm admin-action"
+            type="button"
+            onClick={resetFilters}
+            aria-label="Xoá bộ lọc"
+          >
+            <i className="fa-solid fa-filter-circle-xmark" aria-hidden="true" />
+            <span className="admin-action__label">Xoá lọc</span>
           </button>
           <span className="toolbar__spacer" />
           <span className="toolbar__count">{data?.total ?? 0} báo cáo</span>
         </div>
-
-        {/* Biểu đồ thống kê */}
-        <section className="card">
-          <div className="toolbar">
-            <h2 className="card__title">Thống kê doanh thu</h2>
-            <span className="toolbar__spacer" />
-          </div>
-          <StatsColumnChart />
-          <StatsPieChart />
-        </section>
 
         {loading ? (
           <p className="card__empty">Đang tải danh sách…</p>
@@ -207,32 +254,34 @@ export default function AdminReports() {
                   <p className="req-item__issue">{report.description}</p>
                 )}
 
-                <p className="req-item__meta">
-                  {TARGET_LABEL[report.targetType] ?? report.targetType}:{' '}
-                  {report.targetId} • Người gửi: {report.reporterName || '—'}
-                </p>
-
                 <div className="req-item__foot">
-                  <span className="req-item__date">
-                    {fmtDateTime(report.createdAt)}
+                  <span className="req-item__meta">
+                    {TARGET_LABEL[report.targetType] ?? report.targetType}: {report.targetId} ·
+                    Người gửi: {report.reporterName || '—'} · {fmtDateTime(report.createdAt)}
                   </span>
                   {report.status === 'open' && (
                     <span className="admin-actions">
                       <button
-                        className="btn btn--primary btn--sm"
+                        className="btn btn--primary btn--sm admin-action"
                         type="button"
+                        aria-label="Đánh dấu đã xử lý"
                         onClick={() => act(report, 'resolve')}
                         disabled={busyId === report.id}
                       >
-                        {busyId === report.id ? 'Đang xử lý…' : 'Đã xử lý'}
+                        <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                        <span className="admin-action__label">
+                          {busyId === report.id ? 'Đang xử lý…' : 'Đã xử lý'}
+                        </span>
                       </button>
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Từ chối báo cáo"
                         onClick={() => act(report, 'reject')}
                         disabled={busyId === report.id}
                       >
-                        Từ chối
+                        <i className="fa-solid fa-ban" aria-hidden="true" />
+                        <span className="admin-action__label">Từ chối</span>
                       </button>
                     </span>
                   )}

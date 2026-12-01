@@ -66,7 +66,7 @@ export default function AdminWallet() {
     <div className="page">
       <header className="page__header">
         <h1>Ví &amp; giao dịch</h1>
-        <p>Xem số dư ví của người dùng và lịch sử giao dịch tương ứng.</p>
+        <p>Theo dõi số dư và lịch sử giao dịch.</p>
       </header>
 
       {error && (
@@ -78,19 +78,29 @@ export default function AdminWallet() {
       <div className="admin-cols">
         <section className="card">
           <div className="toolbar">
-            <h2 className="card__title">Ví ({data?.total ?? 0})</h2>
+            <h2 className="card__title">
+              <i className="fa-solid fa-wallet" aria-hidden="true" />
+              Ví ({data?.total ?? 0})
+            </h2>
+            <span className="toolbar__spacer" />
           </div>
 
-          <input
-            className="admin-input"
-            type="search"
-            placeholder="Tìm theo tên, email hoặc mã người dùng…"
-            value={keyword}
-            onChange={(event) => {
-              setKeyword(event.target.value)
-              setPage(1)
-            }}
-          />
+          <div className="toolbar">
+            <label className="sr-only" htmlFor="wallet-search">
+              Tìm ví
+            </label>
+            <input
+              id="wallet-search"
+              className="admin-input"
+              type="search"
+              placeholder="Tìm tên, email, mã người dùng…"
+              value={keyword}
+              onChange={(event) => {
+                setKeyword(event.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
 
           {loading ? (
             <p className="card__empty">Đang tải danh sách…</p>
@@ -135,24 +145,31 @@ export default function AdminWallet() {
         <section className="card">
           <div className="toolbar">
             <h2 className="card__title">
+              <i className="fa-solid fa-receipt" aria-hidden="true" />
               Giao dịch{selected ? ` · ${selected.name || selected.uid}` : ''}
             </h2>
             <span className="toolbar__spacer" />
             {selected && (
-              <select
-                className="admin-select"
-                value={type}
-                onChange={(event) => {
-                  setType(event.target.value)
-                  setTxPage(1)
-                }}
-              >
-                {TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              <>
+                <label className="sr-only" htmlFor="wallet-type">
+                  Loại giao dịch
+                </label>
+                <select
+                  id="wallet-type"
+                  className="admin-select"
+                  value={type}
+                  onChange={(event) => {
+                    setType(event.target.value)
+                    setTxPage(1)
+                  }}
+                >
+                  {TYPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
           </div>
 
@@ -171,9 +188,7 @@ export default function AdminWallet() {
               {transactions.map((transaction) => (
                 <li key={transaction.id} className="req-item">
                   <div className="req-item__top">
-                    <strong>
-                      {TYPE_LABEL[transaction.type] ?? transaction.type}
-                    </strong>
+                    <strong>{TYPE_LABEL[transaction.type] ?? transaction.type}</strong>
                     <span
                       className={
                         transaction.type === 'withdraw'
@@ -189,7 +204,7 @@ export default function AdminWallet() {
                       {fmtDateTime(transaction.createdAt)}
                     </span>
                     <span className="req-item__date">
-                      Số dư sau: {fmtMoney(transaction.balanceAfter)}
+                      Sau: {fmtMoney(transaction.balanceAfter)}
                     </span>
                   </div>
                 </li>

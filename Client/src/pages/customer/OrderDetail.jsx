@@ -6,12 +6,20 @@ import { ratingsApi } from '../../lib/ratings.js'
 import { fmtMoney, fmtDate, fmtDateTime } from '../../lib/format.js'
 
 const ORDER_STATUS = {
-  pending: { label: 'Chờ xác nhận', cls: 'status--pending' },
-  payment_verified: { label: 'Đã thanh toán', cls: 'status--assigned' },
-  confirmed: { label: 'Đã xác nhận', cls: 'status--assigned' },
-  delivering: { label: 'Đang giao & lắp đặt', cls: 'status--in_progress' },
-  completed: { label: 'Đã hoàn thành', cls: 'status--done' },
-  cancelled: { label: 'Đã hủy', cls: 'status--pending' },
+  pending: { label: 'Chờ xác nhận', cls: 'status--pending', icon: 'fa-clock' },
+  payment_verified: {
+    label: 'Đã thanh toán',
+    cls: 'status--assigned',
+    icon: 'fa-credit-card',
+  },
+  confirmed: { label: 'Đã xác nhận', cls: 'status--assigned', icon: 'fa-check' },
+  delivering: {
+    label: 'Đang giao & lắp đặt',
+    cls: 'status--in_progress',
+    icon: 'fa-truck-fast',
+  },
+  completed: { label: 'Đã hoàn thành', cls: 'status--done', icon: 'fa-circle-check' },
+  cancelled: { label: 'Đã hủy', cls: 'status--cancelled', icon: 'fa-circle-xmark' },
 }
 
 const ORDER_STEPS = [
@@ -30,6 +38,21 @@ const PAYMENT_METHOD_LABEL = {
 }
 
 const ELECTRONIC_METHODS = ['momo', 'zalopay', 'stripe']
+
+function OrderStatusBadge({ status }) {
+  const meta = ORDER_STATUS[status] || {
+    label: status || '—',
+    cls: 'status--pending',
+    icon: 'fa-circle-info',
+  }
+
+  return (
+    <span className={`status ${meta.cls}`}>
+      <i className={`fa-solid ${meta.icon}`} aria-hidden="true" />
+      {meta.label}
+    </span>
+  )
+}
 
 /** Lấy URL thanh toán từ phản hồi (hỗ trợ nhiều tên trường của các cổng khác nhau). */
 const pickPaymentUrl = (result) =>
@@ -198,10 +221,6 @@ export default function OrderDetail() {
     }
   }
 
-  const statusInfo = order
-    ? ORDER_STATUS[order.status] || { label: order.status || '—', cls: 'status--pending' }
-    : null
-
   const currentStep = (() => {
     if (!order) return 0
     const index = ORDER_STEPS.indexOf(order.status)
@@ -223,7 +242,8 @@ export default function OrderDetail() {
     <DashboardLayout roleLabel="Khách hàng">
       <div className="page">
         <Link to="/customer" className="detail-back">
-          <span aria-hidden="true">←</span> Quay lại trang khách hàng
+          <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+          Quay lại
         </Link>
 
         {loading ? (
@@ -233,6 +253,7 @@ export default function OrderDetail() {
         ) : error ? (
           <section className="card">
             <div className="alert alert--error" role="alert">
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
               <span>{error}</span>
             </div>
             <div className="detail-back__actions">
@@ -242,7 +263,10 @@ export default function OrderDetail() {
             </div>
           </section>
         ) : notFound || !order ? (
-          <section className="card request-detail__missing">
+          <section className="card detail-missing">
+            <span className="detail-missing__icon">
+              <i className="fa-solid fa-receipt" aria-hidden="true" />
+            </span>
             <h1>Không tìm thấy đơn dịch vụ</h1>
             <p>Đơn hàng này không tồn tại hoặc không thuộc tài khoản của bạn.</p>
             <Link to="/customer" className="btn btn--primary">
@@ -250,25 +274,27 @@ export default function OrderDetail() {
             </Link>
           </section>
         ) : (
-          <div className="order-detail">
-            <header className="order-detail__header">
-              <div className="order-detail__heading">
-                <span className="order-detail__eyebrow">Đơn dịch vụ</span>
-                <h1>Đơn hàng #{order.id}</h1>
-                <p className="order-detail__sub">
+          <div className="detail-page">
+            <header className="detail-head">
+              <div>
+                <span className="detail-head__eyebrow">Đơn dịch vụ</span>
+                <h1 className="detail-head__title">Đơn hàng #{order.id}</h1>
+                <p className="detail-head__sub">
                   Đặt lúc {fmtDate(order.createdAt) || '—'}
                 </p>
               </div>
-              <span className={`status ${statusInfo.cls}`}>{statusInfo.label}</span>
+              <div className="detail-head__badge">
+                <OrderStatusBadge status={order.status} />
+              </div>
             </header>
 
             {isCancelled ? (
-              <div className="order-detail__cancelled">
+              <div className="detail-notice">
                 <strong>Đơn hàng đã bị hủy.</strong>
                 {order.refundMessage && <span>{order.refundMessage}</span>}
               </div>
             ) : (
-              <ol className="tracker tracker--order">
+              <ol className="tracker">
                 {ORDER_STEPS.map((step, index) => {
                   const state =
                     index < currentStep
@@ -279,7 +305,11 @@ export default function OrderDetail() {
                   return (
                     <li key={step} className={`tracker__step ${state}`}>
                       <span className="tracker__dot" aria-hidden="true">
-                        {index < currentStep ? '✓' : index + 1}
+                        {index < currentStep ? (
+                          <i className="fa-solid fa-check" />
+                        ) : (
+                          index + 1
+                        )}
                       </span>
                       <span className="tracker__label">
                         {ORDER_STATUS[step]?.label ?? step}
@@ -292,11 +322,13 @@ export default function OrderDetail() {
 
             {notice && (
               <div className="alert alert--success" role="status">
+                <i className="fa-solid fa-circle-check" aria-hidden="true" />
                 <span>{notice}</span>
               </div>
             )}
             {actionError && (
               <div className="alert alert--error" role="alert">
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                 <span>{actionError}</span>
               </div>
             )}
@@ -308,15 +340,19 @@ export default function OrderDetail() {
               ) : (
                 <ul className="order-items">
                   {items.map((item, index) => (
-                    <li
-                      key={item.productId || index}
-                      className="order-item"
-                    >
+                    <li key={item.productId || index} className="order-item">
                       <div className="order-item__thumb">
                         {item.productImage ? (
-                          <img src={item.productImage} alt={item.productName || 'Dịch vụ'} />
+                          <img
+                            src={item.productImage}
+                            alt={item.productName || 'Dịch vụ'}
+                            loading="lazy"
+                            decoding="async"
+                          />
                         ) : (
-                          <span>{(item.productName || '?').charAt(0).toUpperCase()}</span>
+                          <span>
+                            {(item.productName || '?').charAt(0).toUpperCase()}
+                          </span>
                         )}
                       </div>
                       <div className="order-item__info">
@@ -325,7 +361,7 @@ export default function OrderDetail() {
                         </div>
                         <div className="order-item__meta">
                           {fmtMoney(item.price)} × {item.quantity ?? 1}
-                          {item.includeInstallation && ' • kèm thợ lắp đặt'}
+                          {item.includeInstallation && ' · kèm thợ lắp đặt'}
                         </div>
                       </div>
                       <div className="order-item__total">
@@ -343,22 +379,6 @@ export default function OrderDetail() {
             <div className="detail-grid">
               <section className="info-card">
                 <h2 className="info-card__title">Thanh toán</h2>
-                <div className="order-summary">
-                  <div className="order-summary__row">
-                    <span>Tạm tính</span>
-                    <span>{fmtMoney(totalAmount)}</span>
-                  </div>
-                  {discountAmount > 0 && (
-                    <div className="order-summary__row order-summary__row--discount">
-                      <span>Giảm giá{promoCode ? ` (${promoCode})` : ''}</span>
-                      <span>-{fmtMoney(discountAmount)}</span>
-                    </div>
-                  )}
-                  <div className="order-summary__row order-summary__row--total">
-                    <span>Tổng thanh toán</span>
-                    <strong>{fmtMoney(finalAmount)}</strong>
-                  </div>
-                </div>
                 <dl className="info-list">
                   <div className="info-row">
                     <dt>Phương thức</dt>
@@ -368,12 +388,18 @@ export default function OrderDetail() {
                     </dd>
                   </div>
                   <div className="info-row">
-                    <dt>Trạng thái</dt>
-                    <dd>
-                      <span className={`status ${statusInfo.cls}`}>
-                        {statusInfo.label}
-                      </span>
-                    </dd>
+                    <dt>Tạm tính</dt>
+                    <dd>{fmtMoney(totalAmount)}</dd>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div className="info-row">
+                      <dt>Giảm giá{promoCode ? ` (${promoCode})` : ''}</dt>
+                      <dd>-{fmtMoney(discountAmount)}</dd>
+                    </div>
+                  )}
+                  <div className="info-row info-row--total">
+                    <dt>Tổng thanh toán</dt>
+                    <dd>{fmtMoney(finalAmount)}</dd>
                   </div>
                 </dl>
               </section>
@@ -404,7 +430,7 @@ export default function OrderDetail() {
             </div>
 
             {(canCancel || canPay) && (
-              <section className="order-detail__actions">
+              <section className="detail-actions">
                 {canPay && (
                   <button
                     type="button"
@@ -412,16 +438,18 @@ export default function OrderDetail() {
                     onClick={handlePay}
                     disabled={actionBusy === 'pay'}
                   >
-                    {actionBusy === 'pay' ? 'Đang tạo phiên…' : 'Thanh toán ngay'}
+                    <i className="fa-solid fa-credit-card" aria-hidden="true" />
+                    {actionBusy === 'pay' ? 'Đang tạo phiên…' : 'Thanh toán'}
                   </button>
                 )}
                 {canCancel && (
                   <button
                     type="button"
-                    className="btn btn--outline"
+                    className="btn btn--danger-ghost"
                     onClick={handleCancel}
                     disabled={actionBusy === 'cancel'}
                   >
+                    <i className="fa-solid fa-xmark" aria-hidden="true" />
                     {actionBusy === 'cancel' ? 'Đang hủy…' : 'Hủy đơn'}
                   </button>
                 )}
@@ -434,15 +462,13 @@ export default function OrderDetail() {
 
                 {ratingDone ? (
                   <div className="alert alert--success" role="status">
-                    <span>
-                      Cảm ơn bạn đã đánh giá dịch vụ. Phản hồi của bạn giúp chúng tôi
-                      phục vụ tốt hơn!
-                    </span>
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                    <span>Cảm ơn bạn đã đánh giá dịch vụ.</span>
                   </div>
                 ) : (
                   <form className="rating-form" onSubmit={submitRating} noValidate>
                     <p className="rating-form__hint">
-                      Bạn thấy chất lượng dịch vụ lắp đặt / sửa chữa thế nào?
+                      Chất lượng lắp đặt và sửa chữa thế nào?
                     </p>
 
                     <div
@@ -463,7 +489,7 @@ export default function OrderDetail() {
                             setRatingError('')
                           }}
                         >
-                          ★
+                          <i className="fa-solid fa-star" aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -489,6 +515,7 @@ export default function OrderDetail() {
 
                     <div className="form__actions">
                       <button className="btn btn--primary" type="submit" disabled={ratingBusy}>
+                        <i className="fa-solid fa-paper-plane" aria-hidden="true" />
                         {ratingBusy ? 'Đang gửi…' : 'Gửi đánh giá'}
                       </button>
                     </div>
@@ -497,25 +524,13 @@ export default function OrderDetail() {
               </section>
             )}
 
-            <section className="info-card order-detail__timeline">
-              <h2 className="info-card__title">Thời gian</h2>
-              <dl className="info-list">
-                <div className="info-row">
-                  <dt>Tạo lúc</dt>
-                  <dd>{fmtDateTime(order.createdAt) || '—'}</dd>
-                </div>
-                <div className="info-row">
-                  <dt>Cập nhật gần nhất</dt>
-                  <dd>{fmtDateTime(order.updatedAt) || '—'}</dd>
-                </div>
-                {order.repairmanName && (
-                  <div className="info-row">
-                    <dt>Thợ phụ trách</dt>
-                    <dd>{order.repairmanName}</dd>
-                  </div>
-                )}
-              </dl>
-            </section>
+            <p className="detail-meta">
+              <span>Tạo lúc {fmtDateTime(order.createdAt) || '—'}</span>
+              <span>Cập nhật {fmtDateTime(order.updatedAt) || '—'}</span>
+              {order.repairmanName && (
+                <span>Thợ phụ trách: {order.repairmanName}</span>
+              )}
+            </p>
           </div>
         )}
       </div>

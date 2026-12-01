@@ -161,7 +161,7 @@ export default function AdminOrders() {
     <div className="page">
       <header className="page__header">
         <h1>Đơn hàng</h1>
-        <p>Theo dõi toàn bộ yêu cầu sửa chữa trên hệ thống.</p>
+        <p>Theo dõi yêu cầu sửa chữa trên hệ thống.</p>
       </header>
 
       {error && (
@@ -172,17 +172,25 @@ export default function AdminOrders() {
 
       <section className="card">
         <div className="toolbar">
+          <label className="sr-only" htmlFor="ord-search">
+            Tìm đơn hàng
+          </label>
           <input
+            id="ord-search"
             className="admin-input"
             type="search"
-            placeholder="Tìm theo dịch vụ, khách, địa chỉ…"
+            placeholder="Tìm dịch vụ, khách, địa chỉ…"
             value={keyword}
             onChange={(event) => {
               setKeyword(event.target.value)
               setPage(1)
             }}
           />
+          <label className="sr-only" htmlFor="ord-status">
+            Trạng thái
+          </label>
           <select
+            id="ord-status"
             className="admin-select"
             value={status}
             onChange={(event) => {
@@ -196,7 +204,11 @@ export default function AdminOrders() {
               </option>
             ))}
           </select>
+          <label className="sr-only" htmlFor="ord-category">
+            Danh mục
+          </label>
           <select
+            id="ord-category"
             className="admin-select"
             value={category}
             onChange={(event) => {
@@ -210,7 +222,11 @@ export default function AdminOrders() {
               </option>
             ))}
           </select>
+          <label className="sr-only" htmlFor="ord-repairman">
+            Thợ phụ trách
+          </label>
           <select
+            id="ord-repairman"
             className="admin-select"
             value={repairmanUid}
             onChange={(event) => {
@@ -230,6 +246,7 @@ export default function AdminOrders() {
             <input
               className="admin-input"
               type="date"
+              aria-label="Từ ngày"
               value={from}
               onChange={(event) => {
                 setFrom(event.target.value)
@@ -242,6 +259,7 @@ export default function AdminOrders() {
             <input
               className="admin-input"
               type="date"
+              aria-label="Đến ngày"
               value={to}
               onChange={(event) => {
                 setTo(event.target.value)
@@ -249,7 +267,11 @@ export default function AdminOrders() {
               }}
             />
           </label>
+          <label className="sr-only" htmlFor="ord-sort">
+            Sắp xếp
+          </label>
           <select
+            id="ord-sort"
             className="admin-select"
             value={sort}
             onChange={(event) => {
@@ -263,8 +285,14 @@ export default function AdminOrders() {
               </option>
             ))}
           </select>
-          <button className="btn btn--outline btn--sm" type="button" onClick={resetFilters}>
-            Xoá bộ lọc
+          <button
+            className="btn btn--outline btn--sm admin-action"
+            type="button"
+            onClick={resetFilters}
+            aria-label="Xoá bộ lọc"
+          >
+            <i className="fa-solid fa-filter-circle-xmark" aria-hidden="true" />
+            <span className="admin-action__label">Xoá lọc</span>
           </button>
           <span className="toolbar__spacer" />
           <span className="toolbar__count">{data?.total ?? 0} đơn</span>
@@ -280,45 +308,57 @@ export default function AdminOrders() {
               <li key={item.id} className="req-item">
                 <div className="req-item__top">
                   <strong>{item.device}</strong>
-                  <div className="admin-actions">
+                  <span className="admin-actions">
                     <CategoryBadge item={item} />
                     <StatusBadge status={item.status} />
-                  </div>
+                  </span>
                 </div>
-                <p className="req-item__issue">{item.issue}</p>
+
                 <p className="req-item__meta">
-                  {item.customerName || 'Khách hàng'} •{' '}
-                  {item.customerPhone || 'Chưa có SĐT'} • 📍 {item.address}
+                  <i className="fa-solid fa-user" aria-hidden="true" />{' '}
+                  {item.customerName || 'Khách hàng'}
+                  {' · '}
+                  <i className="fa-solid fa-phone" aria-hidden="true" />{' '}
+                  {item.customerPhone || 'Chưa có SĐT'}
+                  {' · '}
+                  <i className="fa-solid fa-location-dot" aria-hidden="true" />{' '}
+                  {item.address}
                 </p>
+
                 <div className="req-item__foot">
                   <span className="req-item__date">
-                    Gửi lúc: {fmtDate(item.createdAt)}
+                    {fmtDate(item.createdAt)}
+                    {item.repairmanName ? ` · ${item.repairmanName}` : ' · Chưa có thợ'}
                   </span>
                   <span className="admin-actions">
-                    {item.repairmanName ? (
-                      <span className="req-item__staff">
-                        Phụ trách: {item.repairmanName}
-                      </span>
-                    ) : (
-                      <span className="req-item__date">Chưa có thợ</span>
-                    )}
-                    <button
-                      className="btn btn--outline btn--sm"
-                      type="button"
-                      onClick={() => toggleDetail(item)}
-                    >
-                      {openId === item.id ? 'Ẩn chi tiết' : 'Chi tiết'}
-                    </button>
                     {(!item.category || item.labelStatus === 'failed') &&
                       item.labelStatus !== 'calculating' && (
-                      <button
-                        className="btn btn--outline btn--sm"
-                        type="button"
-                        onClick={() => retryLabel(item.id)}
-                      >
-                        Gắn nhãn lại
-                      </button>
-                    )}
+                        <button
+                          className="btn btn--outline btn--sm admin-action"
+                          type="button"
+                          aria-label="Gắn nhãn lại"
+                          onClick={() => retryLabel(item.id)}
+                        >
+                          <i className="fa-solid fa-rotate" aria-hidden="true" />
+                          <span className="admin-action__label">Gắn nhãn</span>
+                        </button>
+                      )}
+                    <button
+                      className="btn btn--outline btn--sm admin-action"
+                      type="button"
+                      aria-label={openId === item.id ? 'Ẩn chi tiết' : 'Xem chi tiết'}
+                      onClick={() => toggleDetail(item)}
+                    >
+                      <i
+                        className={`fa-solid ${
+                          openId === item.id ? 'fa-chevron-up' : 'fa-chevron-down'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="admin-action__label">
+                        {openId === item.id ? 'Ẩn' : 'Chi tiết'}
+                      </span>
+                    </button>
                   </span>
                 </div>
 
@@ -333,6 +373,8 @@ export default function AdminOrders() {
                             <span>{detailError}</span>
                           </div>
                         )}
+
+                        <p className="detail__note">{item.issue}</p>
 
                         <div className="steps">
                           {STEPS.map((step, index) => (
@@ -385,8 +427,7 @@ export default function AdminOrders() {
                         </div>
 
                         <p className="detail__meta">
-                          Tạo: {fmtDate(item.createdAt)} · Cập nhật:{' '}
-                          {fmtDate(item.updatedAt)}
+                          Tạo: {fmtDate(item.createdAt)} · Cập nhật: {fmtDate(item.updatedAt)}
                         </p>
                       </>
                     )}

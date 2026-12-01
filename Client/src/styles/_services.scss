@@ -1,468 +1,853 @@
 @use 'variables' as *;
+@use 'mixins' as *;
 
-// ===== Services Grid & Item Cards =====
-.services-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
+// =========================================================
+// Catalog dịch vụ
+// =========================================================
+.services-page {
+  min-height: 60vh;
+  background: $bg;
+}
 
-  @media (min-width: 640px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.services-page__body {
+  padding-top: 32px;
+  padding-bottom: 72px;
 
-  @media (min-width: 1024px) {
-    grid-template-columns: repeat(3, 1fr);
+  @include respond(sm) {
+    padding-top: 24px;
+    padding-bottom: 56px;
   }
 }
 
-.service-item-card {
-  background: #fff;
-  border: 1px solid $border;
-  border-radius: $radius-lg;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: transform $transition, box-shadow $transition;
+.services-head {
+  margin-bottom: 20px;
 
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+  &__title {
+    font-size: 24px;
+    font-weight: 700;
+    color: $navy;
   }
 
-  &__thumb {
+  &__sub {
+    margin-top: 6px;
+    font-size: 14px;
+    color: $text-muted;
+  }
+}
+
+// ===== Toolbar: tabs + search + sort =====
+.services-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid $border;
+
+  @media (min-width: 900px) {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+}
+
+.services-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.services-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: $text-muted;
+  white-space: nowrap;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-pill;
+  transition:
+    color $transition,
+    background $transition,
+    border-color $transition;
+
+  i {
+    font-size: 12px;
+  }
+
+  &:hover {
+    color: $navy;
+    border-color: $border-strong;
+  }
+
+  &.is-active {
+    color: $brand-ink;
+    background: $brand-soft;
+    border-color: $brand-border;
+
+    .services-tab__count {
+      color: $brand-dark;
+    }
+  }
+}
+
+.services-tab__count {
+  font-size: 12px;
+  font-weight: 600;
+  color: $text-light;
+}
+
+.services-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding-right: 8px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  transition:
+    border-color $transition,
+    box-shadow $transition;
+
+  &:focus-within {
+    border-color: $brand;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+  }
+
+  @media (min-width: 900px) {
+    flex: 1 1 auto;
+    max-width: 340px;
+    margin-left: auto;
+  }
+}
+
+.services-search__submit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: $text-muted;
+  background: none;
+  border: 0;
+  border-radius: $radius-xs;
+
+  i {
+    font-size: 13px;
+  }
+
+  &:hover {
+    color: $brand;
+  }
+}
+
+.services-search__input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  color: $text;
+  background: none;
+  border: 0;
+  outline: none;
+
+  &::placeholder {
+    color: $text-light;
+  }
+}
+
+.services-sort {
+  position: relative;
+  display: block;
+
+  @media (min-width: 900px) {
+    flex: none;
+    width: 190px;
+  }
+}
+
+.services-sort__select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 34px 8px 12px;
+  font-size: 13.5px;
+  color: $text;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+  transition: border-color $transition;
+
+  &:hover {
+    border-color: $border-strong;
+  }
+
+  &:focus {
+    border-color: $brand;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+  }
+}
+
+.services-sort__chevron {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  font-size: 11px;
+  color: $text-muted;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+// ===== Grid + service card =====
+.services-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.service-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-lg;
+  transition:
+    border-color $transition,
+    box-shadow $transition;
+
+  &:hover {
+    border-color: $border-strong;
+    box-shadow: $shadow-sm;
+  }
+
+  &__media {
     position: relative;
-    width: 100%;
-    height: 190px;
-    background: #f8fafc;
+    display: block;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
+    background: $gray-100;
+  }
 
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.3s ease;
-    }
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+  }
 
-    &:hover img {
-      transform: scale(1.05);
-    }
+  &__media:hover &__img {
+    transform: scale(1.03);
   }
 
   &__badge {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    padding: 3px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    background: $navy;
-    color: #fff;
-  }
+    top: 10px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: $brand-ink;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid $brand-border;
+    border-radius: $radius-pill;
 
-  &__badge-time {
-    position: absolute;
-    bottom: 12px;
-    right: 12px;
-    padding: 3px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    background: rgba(22, 163, 74, 0.9);
-    color: #fff;
-    backdrop-filter: blur(4px);
+    i {
+      font-size: 10px;
+      color: $brand;
+    }
   }
 
   &__body {
-    padding: 20px 20px 14px;
     display: flex;
-    flex-direction: column;
     flex: 1;
-  }
-
-  &__cat-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: $brand;
-    text-transform: uppercase;
-    margin-bottom: 6px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 16px 12px;
   }
 
   &__title {
-    font-size: 17px;
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 15px;
     font-weight: 700;
     line-height: 1.4;
     color: $navy;
-    margin-bottom: 8px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 
     a {
       color: $navy;
-      text-decoration: none;
 
       &:hover {
-        color: $brand;
+        color: $brand-dark;
       }
     }
   }
 
   &__desc {
-    font-size: 13px;
-    color: $text-muted;
-    line-height: 1.55;
-    margin-bottom: 16px;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-
-  &__price {
-    margin-top: auto;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-
-    span {
-      font-size: 13px;
-      color: $text-muted;
-    }
-
-    strong {
-      font-size: 17px;
-      font-weight: 800;
-      color: $brand;
-    }
-  }
-
-  &__foot {
-    padding: 14px 20px 18px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    border-top: 1px solid #f1f5f9;
-  }
-}
-
-// ===== Service Detail Page =====
-.service-detail-main {
-  padding-bottom: 80px;
-}
-
-.service-hero-card {
-  background: #fff;
-  border: 1px solid $border;
-  border-radius: $radius-lg;
-  overflow: hidden;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.04);
-  margin-bottom: 40px;
-
-  &__grid {
-    display: grid;
-    grid-template-columns: 1fr;
-
-    @media (min-width: 992px) {
-      grid-template-columns: 1fr 1.25fr;
-    }
-  }
-
-  &__media {
-    position: relative;
-    min-height: 300px;
-    height: 100%;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-
-  &__badge-time {
-    position: absolute;
-    bottom: 16px;
-    left: 16px;
-    background: rgba(15, 23, 42, 0.85);
-    color: #fff;
-    padding: 6px 14px;
-    border-radius: $radius;
     font-size: 13px;
-    backdrop-filter: blur(6px);
-
-    strong {
-      color: #4ade80;
-    }
-  }
-
-  &__content {
-    padding: 36px 32px;
-    display: flex;
-    flex-direction: column;
-
-    @media (min-width: 768px) {
-      padding: 44px 40px;
-    }
-  }
-
-  &__tag {
-    font-size: 13px;
-    font-weight: 700;
-    color: $brand;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
-  }
-
-  &__title {
-    font-size: 26px;
-    font-weight: 800;
-    line-height: 1.3;
-    color: $navy;
-    margin-bottom: 12px;
-
-    @media (min-width: 768px) {
-      font-size: 32px;
-    }
+    line-height: 1.55;
+    color: $text-muted;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
   }
 
   &__meta {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 20px;
-    font-size: 13px;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  &__price {
+    font-size: 15px;
+    font-weight: 700;
+    color: $brand-ink;
+  }
+
+  &__time {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
     color: $text-muted;
+
+    i {
+      font-size: 11px;
+    }
+  }
+
+  &__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 0 16px 16px;
+
+    .btn {
+      min-height: 40px;
+    }
+
+    &--single {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+// ===== Trạng thái rỗng / lỗi / đang tải =====
+.services-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 56px 20px;
+  text-align: center;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    color: $text-muted;
+    background: $gray-100;
+    border-radius: 50%;
+
+    i {
+      font-size: 20px;
+    }
+  }
+
+  &__text {
+    font-size: 14px;
+    color: $text-muted;
+  }
+}
+
+.services-loading {
+  min-height: 320px;
+}
+
+.services-error {
+  margin-bottom: 20px;
+}
+
+// =========================================================
+// Trang chi tiết dịch vụ
+// =========================================================
+.service-detail {
+  min-height: 60vh;
+  background: $bg;
+}
+
+.service-detail__body {
+  padding-top: 4px;
+  padding-bottom: 72px;
+
+  @include respond(sm) {
+    padding-bottom: 56px;
+  }
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0 14px;
+  font-size: 13px;
+  color: $text-light;
+
+  a {
+    color: $text-muted;
+
+    &:hover {
+      color: $brand-dark;
+    }
+  }
+}
+
+.breadcrumb__sep {
+  color: $text-light;
+}
+
+.breadcrumb__current {
+  overflow: hidden;
+  font-weight: 600;
+  color: $navy;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ===== Hero 2 cột =====
+.service-hero {
+  display: grid;
+  gap: 20px;
+  padding-bottom: 28px;
+
+  @media (min-width: 900px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+    align-items: start;
+  }
+
+  &__media {
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    background: $gray-100;
+    border: 1px solid $border;
+    border-radius: $radius-lg;
+  }
+
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__tag {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: $brand-ink;
+    background: $brand-soft;
+    border: 1px solid $brand-border;
+    border-radius: $radius-pill;
+
+    i {
+      font-size: 11px;
+      color: $brand;
+    }
+  }
+
+  &__title {
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    line-height: 1.25;
+    color: $navy;
   }
 
   &__desc {
-    font-size: 15px;
-    line-height: 1.7;
-    color: $text;
-    margin-bottom: 28px;
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: $text-muted;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
   }
-}
 
-.service-warranty-tag {
-  background: #dcfce7;
-  color: #166534;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.service-hero-price-box {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: $radius;
-  padding: 16px 20px;
-  margin-bottom: 20px;
-
-  div {
+  &__actions {
     display: flex;
-    align-items: baseline;
+    flex-wrap: wrap;
     gap: 10px;
-  }
-}
+    margin-top: 4px;
 
-.service-hero-price-label {
-  font-size: 14px;
-  color: #1e40af;
-  font-weight: 600;
-}
+    .btn {
+      flex: 1 1 170px;
+      min-height: 44px;
+    }
 
-.service-hero-price-val {
-  font-size: 26px;
-  font-weight: 800;
-  color: #1d4ed8;
-}
-
-.service-hero-price-sub {
-  display: block;
-  font-size: 12px;
-  color: #3b82f6;
-  margin-top: 4px;
-}
-
-.service-hero-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  @media (min-width: 576px) {
-    flex-direction: row;
-  }
-}
-
-.service-btn-book {
-  flex: 1.4;
-  padding: 14px 24px;
-  font-size: 16px;
-}
-
-// 4 Perks
-.service-perks-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  margin-bottom: 48px;
-
-  @media (min-width: 576px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  @media (min-width: 992px) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.service-perk-card {
-  background: #f8fafc;
-  border: 1px solid $border;
-  border-radius: $radius;
-  padding: 24px 20px;
-  text-align: center;
-  transition: all $transition;
-
-  &:hover {
-    background: #fff;
-    border-color: #c7d2fe;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-  }
-
-  &__icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: $brand-soft;
-    color: $brand;
-    display: grid;
-    place-items: center;
-    margin: 0 auto 14px;
-
-    svg {
-      width: 22px;
-      height: 22px;
+    @media (min-width: 600px) {
+      .btn {
+        flex: 0 0 auto;
+      }
     }
   }
+}
 
-  h4 {
-    font-size: 15px;
+.service-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.service-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: $text;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+
+  i {
+    font-size: 12px;
+    color: $brand;
+  }
+
+  strong {
+    font-size: 13.5px;
     font-weight: 700;
     color: $navy;
-    margin-bottom: 6px;
   }
 
-  p {
-    font-size: 13px;
-    color: $text-muted;
-    line-height: 1.45;
-  }
-}
+  &--accent {
+    background: $brand-soft;
+    border-color: $brand-border;
 
-// Section box
-.service-section-box {
-  background: #fff;
-  border: 1px solid $border;
-  border-radius: $radius-lg;
-  padding: 36px 30px;
-  margin-bottom: 40px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
-
-  &__header {
-    text-align: center;
-    max-width: 640px;
-    margin: 0 auto 32px;
-
-    h2 {
-      font-size: 26px;
-      font-weight: 800;
-      color: $navy;
-      margin-bottom: 8px;
+    i {
+      color: $brand-dark;
     }
 
-    p {
-      font-size: 15px;
-      color: $text-muted;
+    strong {
+      color: $brand-ink;
     }
   }
 }
 
-// Signs list
-.service-signs-list {
+.service-hotline {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: $text;
+
+  i {
+    color: $brand;
+  }
+
+  &:hover {
+    color: $brand-dark;
+  }
+}
+
+// ===== 4 perk =====
+.service-perks {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  max-width: 800px;
-  margin: 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding: 18px 0;
+  border-top: 1px solid $border;
+  border-bottom: 1px solid $border;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
-.service-sign-item {
+.service-perk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: $text;
+
+  i {
+    font-size: 14px;
+    color: $brand;
+  }
+}
+
+.service-perk__text {
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+// ===== Khối nội dung =====
+.service-block {
+  padding: 28px 0;
+  border-bottom: 1px solid $border;
+
+  &__title {
+    margin-bottom: 14px;
+    font-size: 22px;
+    font-weight: 700;
+    color: $navy;
+  }
+}
+
+.service-signs {
+  display: grid;
+  gap: 8px;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.service-sign {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  padding: 14px 18px;
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  border-radius: $radius;
+  gap: 10px;
+  padding: 12px 14px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
 
   &__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #e11d48;
-    flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: 3px;
+    font-size: 13px;
+    color: $warning;
 
-    svg {
-      width: 18px;
-      height: 18px;
+    i {
+      line-height: 1;
     }
   }
 
-  p {
-    font-size: 14px;
-    line-height: 1.5;
-    color: #9f1239;
-    font-weight: 500;
+  &__text {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: $text;
   }
 }
 
-.related-services-section {
-  margin-top: 40px;
-
-  h2 {
-    font-size: 24px;
-    font-weight: 800;
-    color: $navy;
-    margin-bottom: 24px;
-  }
-}
-
-// ===== Q&A / Bình luận dịch vụ =====
-.service-qa-section {
-  margin-top: 48px;
-}
-
-.qa-form-card {
-  background: #f8fafc;
+.service-table-wrap {
+  overflow-x: auto;
+  background: $white;
   border: 1px solid $border;
   border-radius: $radius;
-  padding: 20px;
-  margin-bottom: 32px;
+}
+
+.service-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 11px 14px;
+    font-size: 13.5px;
+    text-align: left;
+    border-bottom: 1px solid $border;
+  }
+
+  th {
+    font-size: 12px;
+    font-weight: 600;
+    color: $text-muted;
+    white-space: nowrap;
+    background: $gray-50;
+  }
+
+  td strong {
+    font-weight: 600;
+    color: $navy;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.service-price-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $brand-ink;
+  background: $brand-soft;
+  border-radius: $radius-xs;
+}
+
+.service-steps {
+  display: grid;
+  gap: 12px;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.service-step {
+  padding: 16px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius;
+
+  &__num {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-bottom: 10px;
+    font-family: $font-head;
+    font-size: 12px;
+    font-weight: 700;
+    color: $brand-ink;
+    background: $brand-soft;
+    border-radius: $radius-pill;
+  }
+
+  &__title {
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: $navy;
+  }
+
+  &__desc {
+    font-size: 13px;
+    line-height: 1.55;
+    color: $text-muted;
+  }
+}
+
+.service-related {
+  padding: 28px 0 0;
+
+  &__title {
+    margin-bottom: 16px;
+    font-size: 22px;
+    font-weight: 700;
+    color: $navy;
+  }
+}
+
+// ===== Trạng thái trang (loading / not-found / error) =====
+.service-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 72px 20px;
+  text-align: center;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    color: $text-muted;
+    background: $gray-100;
+    border-radius: 50%;
+
+    i {
+      font-size: 20px;
+    }
+
+    &--danger {
+      color: $danger;
+      background: $danger-soft;
+    }
+  }
+
+  &__title {
+    font-size: 18px;
+    font-weight: 700;
+    color: $navy;
+  }
+
+  &__text {
+    max-width: 46ch;
+    font-size: 14px;
+    color: $text-muted;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 6px;
+  }
+}
+
+// =========================================================
+// Hỏi đáp / bình luận dịch vụ
+// =========================================================
+.service-qa {
+  border-bottom: 0;
 }
 
 .qa-form {
-  &__header {
-    margin-bottom: 12px;
-  }
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius;
 
-  &__user {
-    font-size: 13px;
+  &__meta {
+    font-size: 12.5px;
     color: $text-muted;
 
     strong {
+      font-weight: 600;
       color: $navy;
     }
   }
@@ -470,239 +855,578 @@
   &__actions {
     display: flex;
     justify-content: flex-end;
-    margin-top: 10px;
   }
 }
 
-.qa-login-prompt {
+.qa-login {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 13.5px;
   color: $text-muted;
-  font-size: 14px;
+  background: $gray-50;
+  border: 1px dashed $border;
+  border-radius: $radius-sm;
 
-  svg {
+  > i {
+    flex: none;
     color: $brand;
-    flex-shrink: 0;
   }
 
-  p {
-    margin: 0;
+  a {
+    font-weight: 600;
+    color: $brand-dark;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 
-.qa-comments-list {
+.qa-loading {
+  font-size: 13.5px;
+  color: $text-muted;
+}
+
+.qa-list {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
-.qa-empty {
-  text-align: center;
-  padding: 40px 20px;
-  background: #f8fafc;
-  border-radius: $radius;
-  border: 1px dashed $border;
-
-  p {
-    font-size: 15px;
-    font-weight: 600;
-    color: $navy;
-    margin-bottom: 4px;
-  }
-
-  span {
-    font-size: 13px;
-    color: $text-muted;
-  }
-}
-
-.qa-comment-item {
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 20px;
-
-  &:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-}
-
-.qa-comment-main {
+.qa-comment {
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  gap: 12px;
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
 }
 
 .qa-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
   display: grid;
+  flex: none;
   place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
   font-weight: 700;
-  font-size: 15px;
   color: #fff;
-  background: #64748b;
-  flex-shrink: 0;
+  background: $text-muted;
+  border-radius: 50%;
 
   &--sm {
-    width: 32px;
-    height: 32px;
-    font-size: 13px;
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
   }
 
   &--admin {
-    background: #ea580c;
-  }
-
-  &--repairman {
     background: $brand;
   }
 
+  &--repairman {
+    background: $brand-dark;
+  }
+
   &--customer {
-    background: #0284c7;
+    background: $text-muted;
   }
 }
 
-.qa-comment-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.qa-comment-meta {
+.qa-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 6px;
 }
 
-.qa-author-name {
-  font-size: 14px;
-  font-weight: 700;
+.qa-author {
+  font-size: 13.5px;
+  font-weight: 600;
   color: $navy;
 }
 
-.comment-role {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-
-  &--admin {
-    background: #ffedd5;
-    color: #c2410c;
-  }
-
-  &--repairman {
-    background: #e0e7ff;
-    color: #3730a3;
-  }
-
-  &--customer {
-    background: #f1f5f9;
-    color: #475569;
-  }
-}
-
 .qa-time {
+  margin-left: auto;
   font-size: 12px;
   color: $text-light;
-  margin-left: auto;
 }
 
 .qa-content {
   font-size: 14px;
   line-height: 1.6;
   color: $text;
-  margin-bottom: 8px;
   word-break: break-word;
 }
 
-.qa-comment-actions {
+.qa-actions {
   display: flex;
-  gap: 14px;
-  margin-top: 4px;
+  gap: 6px;
 }
 
-.qa-btn-action {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: $brand;
-  cursor: pointer;
+.qa-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: $text-muted;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: $radius-xs;
+  transition:
+    color $transition,
+    background $transition;
 
-  &:hover {
-    text-decoration: underline;
+  i {
+    font-size: 12px;
   }
 
-  &--danger {
-    color: #ef4444;
+  &:hover {
+    color: $navy;
+    background: $gray-100;
+  }
 
-    &:hover {
-      color: #b91c1c;
-    }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--danger:hover {
+    color: $danger;
+    background: $danger-soft;
+  }
+}
+
+.comment-role {
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: $radius-pill;
+
+  &--admin {
+    color: $brand-ink;
+    background: $brand-soft;
+  }
+
+  &--repairman {
+    color: $warning;
+    background: $warning-soft;
+  }
+
+  &--customer {
+    color: $text-muted;
+    background: $gray-100;
   }
 }
 
 .qa-reply-form {
-  margin-top: 12px;
-  background: #f8fafc;
-  border: 1px solid $border;
-  border-radius: $radius-sm;
+  display: grid;
+  gap: 8px;
   padding: 12px;
+  margin-top: 10px;
+  background: $gray-50;
+  border-radius: $radius-sm;
 
-  textarea {
-    width: 100%;
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
+.qa-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 14px;
+  margin-top: 12px;
+  border-left: 1px solid $border;
+}
+
+.qa-reply {
+  display: flex;
+  gap: 10px;
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+}
+
+.qa-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  color: $text-muted;
+  background: $gray-50;
+  border-radius: $radius-sm;
+
+  i {
+    color: $text-light;
+  }
+}
+
+// =========================================================
+// Modal đặt lịch
+// =========================================================
+.booking-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(28, 25, 23, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.booking-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow: hidden;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-lg;
+  outline: none;
+
+  &__close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: $text-muted;
+    background: $white;
     border: 1px solid $border;
-    border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 13px;
-    font-family: inherit;
-    resize: vertical;
-    outline: none;
+    border-radius: $radius-pill;
+    transition:
+      color $transition,
+      background $transition;
 
-    &:focus {
-      border-color: $brand;
+    i {
+      font-size: 13px;
+    }
+
+    &:hover {
+      color: $navy;
+      background: $gray-100;
+    }
+  }
+
+  &__head {
+    flex: none;
+    padding: 20px 56px 14px 20px;
+    border-bottom: 1px solid $border;
+  }
+
+  &__eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: $brand-dark;
+  }
+
+  &__title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: $navy;
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: $text-muted;
+
+    strong {
+      font-size: 14px;
+      font-weight: 700;
+      color: $brand-ink;
+    }
+  }
+
+  &__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px 20px 20px;
+    overflow-y: auto;
+
+    .alert {
+      margin-bottom: 12px;
+    }
+  }
+}
+
+.booking-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  &__grid {
+    display: grid;
+    gap: 14px;
+
+    @media (min-width: 520px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   &__actions {
     display: flex;
     justify-content: flex-end;
-    gap: 8px;
-    margin-top: 8px;
+    gap: 10px;
+    padding-top: 4px;
+
+    .btn {
+      min-height: 40px;
+    }
+
+    @include respond(sm) {
+      flex-direction: column-reverse;
+
+      .btn {
+        width: 100%;
+      }
+    }
   }
 }
 
-.qa-replies-list {
-  margin-top: 14px;
-  margin-left: 10px;
-  padding-left: 16px;
-  border-left: 2px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.booking-time-picker {
+  display: grid;
+  gap: 8px;
+
+  &__label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $text;
+  }
 }
 
-.qa-reply-item {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  background: #f8fafc;
-  padding: 10px 14px;
+.booking-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.booking-toggle__btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $text-muted;
+  text-align: center;
+  background: $white;
+  border: 1px solid $border;
   border-radius: $radius-sm;
+  transition:
+    color $transition,
+    background $transition,
+    border-color $transition;
+
+  &:hover {
+    color: $text;
+    border-color: $border-strong;
+  }
+
+  &.is-active {
+    color: $brand-ink;
+    background: $brand-soft;
+    border-color: $brand-border;
+  }
 }
 
-.qa-reply-body {
-  flex: 1;
-  min-width: 0;
+.booking-time {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+
+  @media (min-width: 480px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
+.booking-hint {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: $warning-soft;
+  border: 1px solid $warning-border;
+  border-radius: $radius-sm;
+
+  &__text {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: $brand-ink;
+
+    i {
+      flex: none;
+      margin-top: 2px;
+      color: $warning;
+    }
+
+    strong {
+      font-weight: 700;
+    }
+  }
+
+  &__list {
+    display: grid;
+    gap: 6px;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: $white;
+    border: 1px solid $warning-border;
+    border-radius: $radius-xs;
+
+    .btn {
+      flex: none;
+    }
+  }
+
+  &__name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: $navy;
+  }
+
+  > .btn {
+    justify-self: start;
+  }
+}
+
+// ===== Modal: trạng thái đăng nhập / thành công =====
+.booking-login {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 24px;
+  overflow-y: auto;
+  text-align: center;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    color: $brand;
+    background: $brand-soft;
+    border-radius: 50%;
+
+    i {
+      font-size: 22px;
+    }
+  }
+
+  &__title {
+    font-size: 18px;
+    font-weight: 700;
+    color: $navy;
+  }
+
+  &__text {
+    max-width: 40ch;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: $text-muted;
+  }
+
+  &__actions {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    max-width: 280px;
+    margin-top: 4px;
+  }
+}
+
+.booking-success {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 24px 24px;
+  overflow-y: auto;
+  text-align: center;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    color: $success;
+    background: $success-soft;
+    border-radius: 50%;
+
+    i {
+      font-size: 24px;
+    }
+  }
+
+  &__title {
+    font-size: 18px;
+    font-weight: 700;
+    color: $navy;
+  }
+
+  &__text {
+    max-width: 40ch;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: $text-muted;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+
+    .btn {
+      min-height: 40px;
+    }
+
+    @include respond(sm) {
+      flex-direction: column-reverse;
+
+      .btn {
+        width: 100%;
+      }
+    }
+  }
+}

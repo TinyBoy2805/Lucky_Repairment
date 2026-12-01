@@ -153,11 +153,8 @@ export default function AdminServices() {
   return (
     <div className="page">
       <header className="page__header">
-        <h1>Quản lý dịch vụ</h1>
-        <p>
-          Thêm, sửa, xoá các dịch vụ sửa chữa điện nước hiển thị cho khách hàng. Dịch vụ do thợ
-          tạo sẽ hiển thị tên người tạo.
-        </p>
+        <h1>Dịch vụ</h1>
+        <p>Quản lý dịch vụ sửa chữa hiển thị cho khách.</p>
       </header>
 
       {shownError && (
@@ -174,7 +171,13 @@ export default function AdminServices() {
 
       <div className="admin-cols">
         <section className="card">
-          <h2 className="card__title">{editingId ? 'Sửa dịch vụ' : 'Thêm dịch vụ'}</h2>
+          <h2 className="card__title">
+            <i
+              className={`fa-solid ${editingId ? 'fa-pen' : 'fa-plus'}`}
+              aria-hidden="true"
+            />
+            {editingId ? 'Sửa dịch vụ' : 'Thêm dịch vụ'}
+          </h2>
 
           <form className="form" onSubmit={submit} noValidate>
             <Field
@@ -218,7 +221,7 @@ export default function AdminServices() {
                 label="Hiển thị giá"
                 value={form.priceDisplay}
                 onChange={(e) => set('priceDisplay', e.target.value)}
-                placeholder="Để trống để tự tạo (VD: Từ 200.000 đ)"
+                placeholder="VD: Từ 200.000 đ"
               />
             </div>
 
@@ -305,6 +308,7 @@ export default function AdminServices() {
         <section className="card">
           <div className="toolbar">
             <h2 className="card__title">Danh sách ({services.length})</h2>
+            <span className="toolbar__spacer" />
           </div>
 
           {loading ? (
@@ -316,20 +320,18 @@ export default function AdminServices() {
               {services.map((service) => (
                 <li key={service.id} className="req-item">
                   <div className="req-item__top">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span className="req-item__title">
                       {service.image && (
                         <img
+                          className="service-thumb"
                           src={service.image}
                           alt={service.title}
-                          style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }}
+                          loading="lazy"
+                          decoding="async"
                         />
                       )}
-                      <strong
-                        style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                      >
-                        {service.title}
-                      </strong>
-                    </div>
+                      <strong>{service.title}</strong>
+                    </span>
                     <span className="chip">
                       {service.categoryName || categoryLabel(service.category)}
                     </span>
@@ -337,31 +339,35 @@ export default function AdminServices() {
 
                   <p className="req-item__meta">
                     <strong>{service.priceDisplay || fmtMoney(service.startingPrice)}</strong>
-                    {service.responseTime ? ` · Có mặt sau ${service.responseTime}` : ''}
-                    {service.warranty ? ` · Bảo hành ${service.warranty}` : ''}
-                  </p>
-
-                  <p className="req-item__meta">
-                    Người tạo: {service.ownerUid ? service.ownerName || 'Thợ sửa chữa' : 'Nền tảng'}
+                    {service.responseTime ? ` · ${service.responseTime}` : ''}
+                    {service.warranty ? ` · BH ${service.warranty}` : ''}
+                    {' · '}
+                    {service.ownerUid ? service.ownerName || 'Thợ sửa chữa' : 'Nền tảng'}
                   </p>
 
                   <div className="req-item__foot">
-                    <span className="req-item__date">Cập nhật: {fmtDate(service.updatedAt)}</span>
+                    <span className="req-item__date">
+                      Cập nhật: {fmtDate(service.updatedAt)}
+                    </span>
                     <span className="admin-actions">
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Sửa dịch vụ"
                         onClick={() => startEdit(service)}
                       >
-                        Sửa
+                        <i className="fa-solid fa-pen" aria-hidden="true" />
+                        <span className="admin-action__label">Sửa</span>
                       </button>
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Xoá dịch vụ"
                         onClick={() => remove(service)}
                         disabled={busyId === service.id}
                       >
-                        Xoá
+                        <i className="fa-solid fa-trash" aria-hidden="true" />
+                        <span className="admin-action__label">Xoá</span>
                       </button>
                     </span>
                   </div>

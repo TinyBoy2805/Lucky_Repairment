@@ -72,7 +72,7 @@ export default function AdminRatings() {
     <div className="page">
       <header className="page__header">
         <h1>Đánh giá</h1>
-        <p>Theo dõi và kiểm duyệt đánh giá của khách hàng dành cho thợ.</p>
+        <p>Kiểm duyệt đánh giá của khách dành cho thợ.</p>
       </header>
 
       {shownError && (
@@ -89,17 +89,25 @@ export default function AdminRatings() {
 
       <section className="card">
         <div className="toolbar">
+          <label className="sr-only" htmlFor="rat-search">
+            Tìm đánh giá
+          </label>
           <input
+            id="rat-search"
             className="admin-input"
             type="search"
-            placeholder="Tìm theo nhận xét, tên thợ, khách…"
+            placeholder="Tìm nhận xét, tên thợ, khách…"
             value={keyword}
             onChange={(event) => {
               setKeyword(event.target.value)
               setPage(1)
             }}
           />
+          <label className="sr-only" htmlFor="rat-score">
+            Mức điểm
+          </label>
           <select
+            id="rat-score"
             className="admin-select"
             value={score}
             onChange={(event) => {
@@ -113,7 +121,11 @@ export default function AdminRatings() {
               </option>
             ))}
           </select>
+          <label className="sr-only" htmlFor="rat-sort">
+            Sắp xếp
+          </label>
           <select
+            id="rat-sort"
             className="admin-select"
             value={sort}
             onChange={(event) => {
@@ -140,7 +152,9 @@ export default function AdminRatings() {
             {ratings.map((rating) => (
               <li key={rating.id} className="req-item">
                 <div className="req-item__top">
-                  <strong>{rating.score}/5 sao</strong>
+                  <strong>
+                    <i className="fa-solid fa-star" aria-hidden="true" /> {rating.score}/5
+                  </strong>
                   <span className="req-item__date">
                     {fmtDateTime(rating.createdAt)}
                   </span>
@@ -150,24 +164,29 @@ export default function AdminRatings() {
                   <p className="req-item__issue">{rating.comment}</p>
                 )}
 
-                <p className="req-item__meta">
-                  Khách: {rating.customerName || '—'} • Thợ:{' '}
-                  {rating.repairmanName || '—'}
-                </p>
-
                 <div className="req-item__foot">
-                  <span className="req-item__date">
-                    {(rating.targetType === 'order' ? 'Đơn dịch vụ: ' : 'Yêu cầu: ') +
-                      (rating.orderId || rating.requestId || '—')}
+                  <span className="req-item__meta">
+                    Khách: {rating.customerName || '—'} · Thợ:{' '}
+                    {rating.repairmanName || '—'}
                   </span>
-                  <button
-                    className="btn btn--outline btn--sm"
-                    type="button"
-                    onClick={() => remove(rating)}
-                    disabled={busyId === rating.id}
-                  >
-                    {busyId === rating.id ? 'Đang xoá…' : 'Xoá'}
-                  </button>
+                  <span className="admin-actions">
+                    <span className="req-item__date">
+                      {(rating.targetType === 'order' ? 'Đơn: ' : 'Yêu cầu: ') +
+                        (rating.orderId || rating.requestId || '—')}
+                    </span>
+                    <button
+                      className="btn btn--outline btn--sm admin-action"
+                      type="button"
+                      aria-label="Xoá đánh giá"
+                      onClick={() => remove(rating)}
+                      disabled={busyId === rating.id}
+                    >
+                      <i className="fa-solid fa-trash" aria-hidden="true" />
+                      <span className="admin-action__label">
+                        {busyId === rating.id ? 'Đang xoá…' : 'Xoá'}
+                      </span>
+                    </button>
+                  </span>
                 </div>
               </li>
             ))}

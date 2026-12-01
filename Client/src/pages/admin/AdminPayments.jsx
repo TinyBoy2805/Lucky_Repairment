@@ -75,7 +75,7 @@ export default function AdminPayments() {
     <div className="page">
       <header className="page__header">
         <h1>Thanh toán</h1>
-        <p>Kiểm tra và xác nhận các giao dịch thanh toán của khách hàng.</p>
+        <p>Xác nhận giao dịch của khách hàng.</p>
       </header>
 
       {shownError && (
@@ -92,17 +92,25 @@ export default function AdminPayments() {
 
       <section className="card">
         <div className="toolbar">
+          <label className="sr-only" htmlFor="pay-search">
+            Tìm thanh toán
+          </label>
           <input
+            id="pay-search"
             className="admin-input"
             type="search"
-            placeholder="Tìm theo mã đơn, người dùng, ghi chú…"
+            placeholder="Tìm mã đơn, người dùng, ghi chú…"
             value={keyword}
             onChange={(event) => {
               setKeyword(event.target.value)
               setPage(1)
             }}
           />
+          <label className="sr-only" htmlFor="pay-status">
+            Trạng thái
+          </label>
           <select
+            id="pay-status"
             className="admin-select"
             value={status}
             onChange={(event) => {
@@ -116,7 +124,11 @@ export default function AdminPayments() {
               </option>
             ))}
           </select>
+          <label className="sr-only" htmlFor="pay-method">
+            Phương thức
+          </label>
           <select
+            id="pay-method"
             className="admin-select"
             value={method}
             onChange={(event) => {
@@ -148,13 +160,9 @@ export default function AdminPayments() {
                 </div>
 
                 <p className="req-item__meta">
-                  Phương thức: {METHOD_LABEL[payment.method] ?? payment.method} • Đơn:{' '}
-                  {payment.requestId}
+                  {METHOD_LABEL[payment.method] ?? payment.method} · Đơn #{payment.requestId}
+                  {payment.note ? ` · ${payment.note}` : ''}
                 </p>
-
-                {payment.note && (
-                  <p className="req-item__issue">{payment.note}</p>
-                )}
 
                 <div className="req-item__foot">
                   <span className="req-item__date">
@@ -163,20 +171,26 @@ export default function AdminPayments() {
                   {payment.status === 'pending' && (
                     <span className="admin-actions">
                       <button
-                        className="btn btn--primary btn--sm"
+                        className="btn btn--primary btn--sm admin-action"
                         type="button"
+                        aria-label="Xác nhận thanh toán"
                         onClick={() => act(payment, 'confirm')}
                         disabled={busyId === payment.id}
                       >
-                        {busyId === payment.id ? 'Đang xử lý…' : 'Xác nhận'}
+                        <i className="fa-solid fa-check" aria-hidden="true" />
+                        <span className="admin-action__label">
+                          {busyId === payment.id ? 'Đang xử lý…' : 'Xác nhận'}
+                        </span>
                       </button>
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Đánh dấu thất bại"
                         onClick={() => act(payment, 'fail')}
                         disabled={busyId === payment.id}
                       >
-                        Thất bại
+                        <i className="fa-solid fa-xmark" aria-hidden="true" />
+                        <span className="admin-action__label">Thất bại</span>
                       </button>
                     </span>
                   )}

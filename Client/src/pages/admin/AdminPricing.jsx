@@ -66,7 +66,7 @@ export default function AdminPricing() {
     <div className="page">
       <header className="page__header">
         <h1>Cấu hình giá</h1>
-        <p>Thiết lập tỷ lệ hoa hồng và phí dịch vụ tối thiểu của nền tảng.</p>
+        <p>Tỷ lệ hoa hồng và phí dịch vụ tối thiểu.</p>
       </header>
 
       {error && (
@@ -82,12 +82,15 @@ export default function AdminPricing() {
       )}
 
       <section className="card">
-        <h2 className="card__title">Chính sách giá</h2>
+        <h2 className="card__title">
+          <i className="fa-solid fa-sliders" aria-hidden="true" />
+          Chính sách giá
+        </h2>
 
         {loading ? (
           <p className="card__empty">Đang tải cấu hình…</p>
         ) : (
-          <form className="form" onSubmit={submit} noValidate>
+          <form className="form admin-form" onSubmit={submit} noValidate>
             <Field
               id="price-commission"
               label="Tỷ lệ hoa hồng (%)"
@@ -139,6 +142,7 @@ export default function AdminPricing() {
 
             <div className="admin-actions">
               <button className="btn btn--primary" type="submit" disabled={busy}>
+                <i className="fa-solid fa-check" aria-hidden="true" />
                 {busy ? 'Đang lưu…' : 'Lưu cấu hình'}
               </button>
               {updatedAt && (

@@ -15,21 +15,17 @@ export default function AdminAssistant() {
   const storageKey = `lucky_assistant_v1:admin:${user?.uid ?? 'guest'}`
 
   return (
-    <div className="assistant-page assistant-page--admin">
-      <header className="assistant-page__header">
-        <span className="assistant-page__badge">Quản trị · Danh mục</span>
-        <h1>Trợ lý danh mục dịch vụ</h1>
-        <p>
-          Hỏi về dịch vụ, danh mục, giá và bảo hành. Trợ lý không truy cập đơn hàng,
-          doanh thu hay thông tin khách hàng.
-        </p>
+    <div className="page">
+      <header className="page__header">
+        <h1>Trợ lý AI</h1>
+        <p>Hỏi nhanh về dịch vụ, giá và bảo hành.</p>
       </header>
 
       <AssistantChat
         key={storageKey}
         storageKey={storageKey}
         title="Hỏi về danh mục"
-        description="Ví dụ: dịch vụ nào đắt nhất, bảo hành bao lâu, danh mục nước gồm gì."
+        description="Dịch vụ nào đắt nhất, bảo hành bao lâu, danh mục nước gồm gì."
         suggestions={SUGGESTIONS}
         onAsk={(question) => assistantApi.adminQuery({ question })}
       />

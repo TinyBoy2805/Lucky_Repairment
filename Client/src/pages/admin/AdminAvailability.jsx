@@ -140,7 +140,7 @@ export default function AdminAvailability() {
     <div className="page">
       <header className="page__header">
         <h1>Lịch làm việc</h1>
-        <p>Quản lý giờ làm mặc định và khung giờ nghỉ của thợ.</p>
+        <p>Giờ làm và khung nghỉ của thợ.</p>
       </header>
 
       {shownError && (
@@ -158,33 +158,47 @@ export default function AdminAvailability() {
       <div className="admin-cols">
         <section className="card">
           <div className="toolbar">
-            <h2 className="card__title">Thợ ({data?.total ?? 0})</h2>
+            <h2 className="card__title">
+              <i className="fa-solid fa-users" aria-hidden="true" />
+              Thợ ({data?.total ?? 0})
+            </h2>
+            <span className="toolbar__spacer" />
           </div>
 
-          <input
-            className="admin-input"
-            type="search"
-            placeholder="Tìm theo tên hoặc email…"
-            value={keyword}
-            onChange={(event) => {
-              setKeyword(event.target.value)
-              setPage(1)
-            }}
-          />
-          <select
-            className="admin-select"
-            value={online}
-            onChange={(event) => {
-              setOnline(event.target.value)
-              setPage(1)
-            }}
-          >
-            {ONLINE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <div className="toolbar">
+            <label className="sr-only" htmlFor="av-search">
+              Tìm thợ
+            </label>
+            <input
+              id="av-search"
+              className="admin-input"
+              type="search"
+              placeholder="Tìm tên hoặc email…"
+              value={keyword}
+              onChange={(event) => {
+                setKeyword(event.target.value)
+                setPage(1)
+              }}
+            />
+            <label className="sr-only" htmlFor="av-online-filter">
+              Trạng thái online
+            </label>
+            <select
+              id="av-online-filter"
+              className="admin-select"
+              value={online}
+              onChange={(event) => {
+                setOnline(event.target.value)
+                setPage(1)
+              }}
+            >
+              {ONLINE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {loading ? (
             <p className="card__empty">Đang tải danh sách…</p>
@@ -231,30 +245,55 @@ export default function AdminAvailability() {
         </section>
 
         <section className="card">
-          <h2 className="card__title">
-            {selected ? selected.name || selected.email || selected.uid : 'Chi tiết'}
-          </h2>
+          <div className="toolbar">
+            <h2 className="card__title">
+              <i className="fa-solid fa-calendar-days" aria-hidden="true" />
+              {selected ? selected.name || selected.email || selected.uid : 'Chi tiết'}
+            </h2>
+            <span className="toolbar__spacer" />
+            {detail && (
+              <span
+                className={
+                  detail.online ? 'status status--done' : 'status status--cancelled'
+                }
+              >
+                {detail.online ? 'Đang nhận việc' : 'Đang nghỉ'}
+              </span>
+            )}
+          </div>
 
           {!detail ? (
             <p className="card__empty">Chọn một thợ bên trái để xem lịch làm việc.</p>
           ) : (
             <>
+              <div className="field">
+                <span className="field__label">Giờ làm mặc định</span>
+                <div className="chips">
+                  <span className="chip">
+                    <i className="fa-solid fa-clock" aria-hidden="true" />
+                    {detail.defaultStart || '—'} – {detail.defaultEnd || '—'}
+                  </span>
+                  {(detail.workDays ?? []).map((day) => (
+                    <span key={day} className="chip">
+                      {WEEKDAY_LABEL[day] ?? day}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
               <form className="form" onSubmit={saveSchedule} noValidate>
                 <div className="field">
-                  <label htmlFor="av-online">Trạng thái</label>
-                  <div className="field__control">
-                    <label className="form__check">
-                      <input
-                        id="av-online"
-                        type="checkbox"
-                        checked={Boolean(detail.online)}
-                        onChange={(event) =>
-                          setDetail((prev) => ({ ...prev, online: event.target.checked }))
-                        }
-                      />
-                      Đang nhận việc
-                    </label>
-                  </div>
+                  <span className="field__label">Trạng thái</span>
+                  <label className="form__check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(detail.online)}
+                      onChange={(event) =>
+                        setDetail((prev) => ({ ...prev, online: event.target.checked }))
+                      }
+                    />
+                    Đang nhận việc
+                  </label>
                 </div>
 
                 <div className="form__grid">
@@ -288,20 +327,11 @@ export default function AdminAvailability() {
                   </div>
                 </div>
 
-                <div className="field">
-                  <label>Ngày làm việc</label>
-                  <div className="chips">
-                    {(detail.workDays ?? []).map((day) => (
-                      <span key={day} className="chip">
-                        {WEEKDAY_LABEL[day] ?? day}
-                      </span>
-                    ))}
-                  </div>
+                <div className="admin-actions">
+                  <button className="btn btn--primary" type="submit" disabled={busy}>
+                    {busy ? 'Đang lưu…' : 'Lưu lịch làm việc'}
+                  </button>
                 </div>
-
-                <button className="btn btn--primary" type="submit" disabled={busy}>
-                  {busy ? 'Đang lưu…' : 'Lưu lịch làm việc'}
-                </button>
               </form>
 
               <div className="detail">
@@ -318,12 +348,14 @@ export default function AdminAvailability() {
                           {item.reason ? ` · ${item.reason}` : ''}
                         </span>
                         <button
-                          className="btn btn--outline btn--sm"
+                          className="btn btn--outline btn--sm admin-action"
                           type="button"
+                          aria-label="Xoá khung giờ nghỉ"
                           onClick={() => removeTimeOff(item.id)}
                           disabled={busy}
                         >
-                          Xoá
+                          <i className="fa-solid fa-trash" aria-hidden="true" />
+                          <span className="admin-action__label">Xoá</span>
                         </button>
                       </li>
                     ))}
@@ -377,9 +409,12 @@ export default function AdminAvailability() {
                     </div>
                   </div>
 
-                  <button className="btn btn--outline" type="submit" disabled={busy}>
-                    Thêm khung giờ nghỉ
-                  </button>
+                  <div className="admin-actions">
+                    <button className="btn btn--outline" type="submit" disabled={busy}>
+                      <i className="fa-solid fa-plus" aria-hidden="true" />
+                      Thêm khung giờ nghỉ
+                    </button>
+                  </div>
                 </form>
               </div>
             </>

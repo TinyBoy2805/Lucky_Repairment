@@ -1,31 +1,54 @@
 // ===== Brand =====
-$brand: #4f46e5;
-$brand-dark: #4338ca;
-$brand-soft: #eef2ff;
-$brand-gradient: linear-gradient(150deg, #0f172a 0%, #312e81 55%, #4338ca 100%);
+$brand: #ea580c;
+$brand-dark: #c2410c;
+$brand-soft: #fff7ed;
+$brand-border: #fed7aa;
+$brand-ink: #7c2d12;
+// Legacy alias: the redesign is strictly flat, never a gradient.
+$brand-gradient: #1c1917;
 
-// ===== Neutrals =====
-$navy: #0f172a;
-$text: #1e293b;
-$text-muted: #64748b;
-$text-light: #94a3b8;
-$border: #e2e8f0;
-$bg: #f6f7fb;
+// ===== Neutrals (warm stone) =====
+$navy: #1c1917;
+$text: #292524;
+$text-muted: #78716c;
+$text-light: #a8a29e;
+$border: #e7e5e4;
+$border-strong: #d6d3d1;
+$bg: #fafaf9;
 $white: #fff;
-$gray-50: #f8fafc;
-$gray-100: #f1f5f9;
+$gray-50: #f5f5f4;
+$gray-100: #efedec;
 
 // ===== Status =====
-$success: #16a34a;
+$success: #15803d;
 $success-soft: #dcfce7;
-$danger: #dc2626;
+$success-border: #bbf7d0;
+$danger: #b91c1c;
 $danger-soft: #fee2e2;
+$danger-border: #fecaca;
+$warning: #b45309;
+$warning-soft: #fef3c7;
+$warning-border: #fde68a;
+$info: #1d4ed8;
+$info-soft: #dbeafe;
+$info-border: #bfdbfe;
 
 // ===== Typography =====
-$font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+$font-head:
+  'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI',
+  sans-serif;
+$font-sans:
+  'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial,
+  sans-serif;
+$font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
 // ===== Radius / Shadow / Motion =====
+$radius-xs: 6px;
 $radius-sm: 8px;
-$radius: 10px;
+$radius: 12px;
 $radius-lg: 16px;
-$transition: 0.18s ease;
+$radius-pill: 999px;
+$shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+$shadow: 0 1px 2px rgba(28, 25, 23, 0.06), 0 12px 32px -24px rgba(28, 25, 23, 0.3);
+$shadow-lg: 0 24px 56px -28px rgba(28, 25, 23, 0.32), 0 2px 8px rgba(28, 25, 23, 0.06);
+$transition: 0.16s ease;
