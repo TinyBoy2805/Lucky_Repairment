@@ -112,7 +112,6 @@ export default function Navbar() {
             <Logo />
           </Link>
 
-          {/* Danh sách link điều hướng cố định trên mọi trang */}
           <nav className="home-nav" aria-label="Điều hướng chính">
             <Link
               to="/"
@@ -126,7 +125,7 @@ export default function Navbar() {
               to="/services"
               className={`home-nav__link ${isServices ? 'home-nav__link--active' : ''}`}
             >
-              Dịch vụ sửa chữa
+              Dịch vụ
             </Link>
 
             <Link
@@ -153,14 +152,6 @@ export default function Navbar() {
             </a>
 
             <a
-              href="/#why-us"
-              className="home-nav__link"
-              onClick={(e) => handleAnchorClick(e, 'why-us')}
-            >
-              Cam kết
-            </a>
-
-            <a
               href="/#contact"
               className="home-nav__link"
               onClick={(e) => handleAnchorClick(e, 'contact')}
@@ -169,19 +160,13 @@ export default function Navbar() {
             </a>
           </nav>
 
-          {/* Khu vực hành động & tài khoản */}
           <div className="home-header__actions">
-            {/* Giỏ hàng */}
             <Link
               to="/cart"
               className={`home-cart-link ${location.pathname === '/cart' ? 'home-cart-link--active' : ''}`}
               aria-label={`Giỏ dịch vụ (${totalItems})`}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="22" height="22">
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-              </svg>
+              <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
               {totalItems > 0 && <span className="home-cart-badge">{totalItems}</span>}
             </Link>
 
@@ -198,25 +183,16 @@ export default function Navbar() {
                   onClick={handleTriggerClick}
                   aria-expanded={dropdownOpen}
                   aria-haspopup="true"
+                  aria-label="Mở menu tài khoản"
                 >
                   <span className="home-user-avatar" aria-hidden="true">
                     {initial}
                   </span>
                   <span className="home-user-name">{displayName}</span>
-                  <svg
-                    className={`home-user-chevron ${dropdownOpen ? 'home-user-chevron--open' : ''}`}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    width="14"
-                    height="14"
+                  <i
+                    className={`fa-solid fa-chevron-down home-user-chevron ${dropdownOpen ? 'home-user-chevron--open' : ''}`}
                     aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                  />
                 </button>
 
                 {dropdownOpen && (
@@ -231,7 +207,9 @@ export default function Navbar() {
                         <span className="home-user-dropdown__avatar">{initial}</span>
                         <div className="home-user-dropdown__meta">
                           <strong className="home-user-dropdown__name">{displayName}</strong>
-                          <span className="home-user-dropdown__email">{user.email || 'Khách hàng'}</span>
+                          <span className="home-user-dropdown__email">
+                            {user.email || 'Khách hàng'}
+                          </span>
                         </div>
                       </div>
 
@@ -243,10 +221,8 @@ export default function Navbar() {
                             onClick={() => setDropdownOpen(false)}
                             role="menuitem"
                           >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
-                              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                            </svg>
-                            <span>Đơn hàng & Điểm thưởng</span>
+                            <i className="fa-solid fa-star" aria-hidden="true" />
+                            <span>Đơn hàng &amp; điểm thưởng</span>
                           </Link>
                         )}
 
@@ -256,11 +232,8 @@ export default function Navbar() {
                           onClick={() => setDropdownOpen(false)}
                           role="menuitem"
                         >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                            <circle cx="12" cy="7" r="4" />
-                          </svg>
-                          <span>Thông tin tài khoản</span>
+                          <i className="fa-solid fa-user" aria-hidden="true" />
+                          <span>Tài khoản</span>
                         </Link>
 
                         {user.role === 'admin' && (
@@ -270,13 +243,8 @@ export default function Navbar() {
                             onClick={() => setDropdownOpen(false)}
                             role="menuitem"
                           >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
-                              <rect x="3" y="3" width="7" height="7" />
-                              <rect x="14" y="3" width="7" height="7" />
-                              <rect x="14" y="14" width="7" height="7" />
-                              <rect x="3" y="14" width="7" height="7" />
-                            </svg>
-                            <span>Quản trị hệ thống (Admin)</span>
+                            <i className="fa-solid fa-gauge-high" aria-hidden="true" />
+                            <span>Quản trị</span>
                           </Link>
                         )}
 
@@ -287,10 +255,8 @@ export default function Navbar() {
                             onClick={() => setDropdownOpen(false)}
                             role="menuitem"
                           >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
-                              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                            </svg>
-                            <span>Bàn làm việc thợ sửa</span>
+                            <i className="fa-solid fa-wrench" aria-hidden="true" />
+                            <span>Bàn làm việc thợ</span>
                           </Link>
                         )}
 
@@ -305,11 +271,7 @@ export default function Navbar() {
                           }}
                           role="menuitem"
                         >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                            <polyline points="16 17 21 12 16 7" />
-                            <line x1="21" y1="12" x2="9" y2="12" />
-                          </svg>
+                          <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" />
                           <span>Đăng xuất</span>
                         </button>
                       </div>
@@ -319,16 +281,10 @@ export default function Navbar() {
               </div>
             ) : (
               <div className="home-auth-btns">
-                <Link
-                  to="/login"
-                  className={`btn btn--sm ${location.pathname === '/login' ? 'btn--primary' : 'btn--outline'}`}
-                >
+                <Link to="/login" className="btn btn--ghost btn--sm">
                   Đăng nhập
                 </Link>
-                <Link
-                  to="/register"
-                  className={`btn btn--sm ${location.pathname === '/register' ? 'btn--primary' : 'btn--outline'}`}
-                >
+                <Link to="/register" className="btn btn--primary btn--sm">
                   Đăng ký
                 </Link>
               </div>

@@ -36,18 +36,61 @@ export const ordersApi = {
     const token = await getToken()
     return api.patch(`/api/orders/${encodeURIComponent(id)}/cancel`, {}, token)
   },
+
+  /** Thợ gửi báo giá điện tử sau khi kiểm tra thực tế */
+  createQuote: async (id, payload) => {
+    const token = await getToken()
+    return api.post(`/api/orders/${encodeURIComponent(id)}/quote`, payload, token)
+  },
+
+  /** Khách đồng ý / từ chối báo giá; chọn COD hoặc thanh toán online */
+  respondQuote: async (id, action, paymentMethod) => {
+    const token = await getToken()
+    return api.post(
+      `/api/orders/${encodeURIComponent(id)}/quote/respond`,
+      { action, paymentMethod },
+      token,
+    )
+  },
+
+  /** Xác nhận hoàn tất thanh toán tiền mặt (COD) cho báo giá đơn dịch vụ */
+  codPay: async (id) => {
+    const token = await getToken()
+    return api.post(`/api/orders/${encodeURIComponent(id)}/cod-pay`, {}, token)
+  },
 }
 
 export const paymentsApi = {
-  /** Tạo phiên thanh toán MoMo (trả về URL/quét QR) */
+  /** Tạo phiên thanh toán MoMo cho đơn dịch vụ (trả về URL/quét QR) */
   createMoMo: async (orderId, amount, description) => {
     const token = await getToken()
     return api.post('/api/payments/momo/create', { orderId, amount, description }, token)
   },
 
-  /** Tạo phiên thanh toán Stripe (checkout) */
+  /** Tạo phiên thanh toán Stripe cho đơn dịch vụ */
   createStripe: async (orderId, amount) => {
     const token = await getToken()
     return api.post('/api/payments/stripe/create', { orderId, amount }, token)
+  },
+
+  /** Tạo phiên thanh toán MoMo cho yêu cầu sửa chữa */
+  createRequestMoMo: async (requestId, amount, description) => {
+    const token = await getToken()
+    return api.post('/api/payments/momo/create', { requestId, amount, description }, token)
+  },
+
+  /** Tạo phiên thanh toán Stripe cho yêu cầu sửa chữa */
+  createRequestStripe: async (requestId, amount) => {
+    const token = await getToken()
+    return api.post('/api/payments/stripe/create', { requestId, amount }, token)
+  },
+
+  /** Xác thực kết quả redirect từ cổng MoMo */
+  verifyMoMo: async (params) => api.post('/api/payments/momo/verify', params),
+
+  /** Kiểm tra trạng thái giao dịch MoMo (polling sau khi hiển thị QR/link) */
+  checkMoMoStatus: async (paymentId) => {
+    const token = await getToken()
+    return api.get(`/api/payments/${encodeURIComponent(paymentId)}/momo-status`, token)
   },
 }

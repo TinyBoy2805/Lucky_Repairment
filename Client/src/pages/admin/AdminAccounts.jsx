@@ -13,6 +13,12 @@ const ROLE_OPTIONS = [
   { value: 'admin', label: 'Quản trị viên' },
 ]
 
+const ROLE_META = {
+  customer: { label: 'Khách hàng', icon: 'fa-user' },
+  repairman: { label: 'Thợ sửa chữa', icon: 'fa-wrench' },
+  admin: { label: 'Quản trị viên', icon: 'fa-shield-halved' },
+}
+
 const PAGE_SIZE = 10
 
 export default function AdminAccounts() {
@@ -52,7 +58,7 @@ export default function AdminAccounts() {
     <div className="page">
       <header className="page__header">
         <h1>Tài khoản</h1>
-        <p>Xem toàn bộ người dùng và điều chỉnh vai trò của họ.</p>
+        <p>Quản lý người dùng và vai trò.</p>
       </header>
 
       {shownError && (
@@ -69,17 +75,25 @@ export default function AdminAccounts() {
 
       <section className="card">
         <div className="toolbar">
+          <label className="sr-only" htmlFor="acc-search">
+            Tìm người dùng
+          </label>
           <input
+            id="acc-search"
             className="admin-input"
             type="search"
-            placeholder="Tìm theo tên, email, số điện thoại…"
+            placeholder="Tìm tên, email, số điện thoại…"
             value={keyword}
             onChange={(event) => {
               setKeyword(event.target.value)
               setPage(1)
             }}
           />
+          <label className="sr-only" htmlFor="acc-role">
+            Lọc theo vai trò
+          </label>
           <select
+            id="acc-role"
             className="admin-select"
             value={role}
             onChange={(event) => {
@@ -107,35 +121,58 @@ export default function AdminAccounts() {
               <thead>
                 <tr>
                   <th>Người dùng</th>
-                  <th>Email</th>
-                  <th>Số điện thoại</th>
-                  <th>Ngày tạo</th>
                   <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Hành động</th>
                 </tr>
               </thead>
               <tbody>
-                {users.map((item) => (
-                  <tr key={item.uid}>
-                    <td>{item.displayName || '—'}</td>
-                    <td>{item.email || '—'}</td>
-                    <td>{item.phone || '—'}</td>
-                    <td>{fmtDate(item.createdAt)}</td>
-                    <td>
-                      <select
-                        className="admin-select"
-                        value={item.role}
-                        disabled={busyId === item.uid}
-                        onChange={(event) => changeRole(item.uid, event.target.value)}
-                      >
-                        {ROLE_OPTIONS.filter((option) => option.value).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                {users.map((item) => {
+                  const meta = ROLE_META[item.role] ?? { label: item.role, icon: 'fa-user' }
+                  return (
+                    <tr key={item.uid}>
+                      <td>
+                        <span className="table__user">
+                          <strong>{item.displayName || item.email || '—'}</strong>
+                          <span>
+                            {item.displayName ? item.email : item.phone || '—'} ·{' '}
+                            {fmtDate(item.createdAt)}
+                          </span>
+                        </span>
+                      </td>
+                      <td>
+                        <span className="chip">
+                          <i className={`fa-solid ${meta.icon}`} aria-hidden="true" />
+                          {meta.label}
+                        </span>
+                      </td>
+                      <td>
+                        {busyId === item.uid ? (
+                          <span className="status status--pending">Đang lưu</span>
+                        ) : item.phone ? (
+                          <span className="status status--done">Đủ hồ sơ</span>
+                        ) : (
+                          <span className="status status--pending">Thiếu SĐT</span>
+                        )}
+                      </td>
+                      <td>
+                        <select
+                          className="admin-select"
+                          aria-label={`Đổi vai trò của ${item.displayName || item.email}`}
+                          value={item.role}
+                          disabled={busyId === item.uid}
+                          onChange={(event) => changeRole(item.uid, event.target.value)}
+                        >
+                          {ROLE_OPTIONS.filter((option) => option.value).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

@@ -2,11 +2,7 @@ import AssistantChat from './AssistantChat.jsx'
 import { useAuth } from '../context/useAuth.js'
 import { assistantApi } from '../lib/assistant.js'
 
-const SUGGESTIONS = [
-  'Giá dịch vụ này bao nhiêu?',
-  'Bảo hành bao lâu?',
-  'Thời gian có mặt bao lâu?',
-]
+const SUGGESTIONS = ['Giá bao nhiêu?', 'Bảo hành bao lâu?', 'Bao lâu thì thợ tới?']
 
 export default function ServiceAssistant({ service }) {
   const { user } = useAuth()
@@ -21,11 +17,11 @@ export default function ServiceAssistant({ service }) {
       <AssistantChat
         key={storageKey}
         storageKey={storageKey}
-        title="Hỏi nhanh về dịch vụ này"
-        description="Trợ lý trả lời dựa trên thông tin dịch vụ và chính sách của Lucky Repairment."
+        title="Hỏi nhanh về dịch vụ"
+        description="Trả lời dựa trên thông tin dịch vụ."
         suggestions={SUGGESTIONS}
         onAsk={(question) => assistantApi.serviceChat(service.id, question)}
-        placeholder="Ví dụ: dịch vụ này bảo hành bao lâu?"
+        placeholder="Hỏi về giá, bảo hành…"
         embedded
       />
     </div>

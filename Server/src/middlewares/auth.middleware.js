@@ -1,5 +1,21 @@
 import { auth } from '../config/firebase.js'
 import { ensureProfile } from '../services/user.service.js'
+import { isTwoFactorPending } from '../services/otp.service.js'
+
+// Các route vẫn phải gọi được khi tài khoản đang chờ xác thực 2FA.
+const TWO_FACTOR_EXEMPT_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/2fa/verify',
+  '/api/auth/2fa/resend',
+  '/api/auth/logout',
+])
+
+function isTwoFactorExempt(req) {
+  const path = String(req.originalUrl || req.url || '')
+    .split('?')[0]
+    .replace(/\/+$/, '')
+  return TWO_FACTOR_EXEMPT_PATHS.has(path)
+}
 
 function extractToken(req) {
   const header = req.headers.authorization
@@ -36,6 +52,16 @@ export async function requireAuth(req, res, next) {
 
   try {
     req.profile = await ensureProfile(decoded)
+
+    if (isTwoFactorPending(req.profile, decoded) && !isTwoFactorExempt(req)) {
+      return res.status(403).json({
+        error:
+          'Tài khoản đang bật xác thực 2 lớp. Vui lòng nhập mã OTP đã gửi tới email.',
+        code: 'TWO_FACTOR_REQUIRED',
+        requiresOtp: true,
+      })
+    }
+
     next()
   } catch (error) {
     next(error)
@@ -44,6 +70,7 @@ export async function requireAuth(req, res, next) {
 
 /**
  * Xác thực tùy chọn: Nếu có token hợp lệ thì gắn req.profile, nếu không thì vẫn cho qua.
+ * Tài khoản đang chờ 2FA được coi như chưa đăng nhập.
  */
 export async function optionalAuth(req, res, next) {
   const token = extractToken(req)
@@ -51,9 +78,13 @@ export async function optionalAuth(req, res, next) {
 
   try {
     const decoded = await auth.verifyIdToken(token)
-    req.uid = decoded.uid
-    req.decoded = decoded
-    req.profile = await ensureProfile(decoded)
+    const profile = await ensureProfile(decoded)
+
+    if (!isTwoFactorPending(profile, decoded)) {
+      req.uid = decoded.uid
+      req.decoded = decoded
+      req.profile = profile
+    }
   } catch {
     // Bỏ qua lỗi nếu là optional
   }

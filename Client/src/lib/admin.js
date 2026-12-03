@@ -63,6 +63,9 @@ export const adminApi = {
   wallet: {
     list: async (params = {}) =>
       api.get(`/api/wallet/all${buildQuery(params)}`, await getToken()),
+    /** Admin nạp tiền cho 1 tài khoản (dùng để bù nợ ví thợ). */
+    deposit: async (uid, amount, note = '') =>
+      api.post('/api/wallet/deposit', { uid, amount, note }, await getToken()),
   },
 
   transactions: async (params = {}) =>

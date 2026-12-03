@@ -1,17 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../context/useCart.js'
 import { ordersApi, paymentsApi } from '../lib/orders.js'
 import { loyaltyApi } from '../lib/loyalty.js'
 import { computeDiscount, isValidPromoCode, normalizePromoCode } from '../lib/promo.js'
 import { fmtMoney } from '../lib/format.js'
+import { rememberDemoPayment } from '../lib/paymentDemo.js'
 
 const PAYMENT_METHOD_LABEL = {
-  cod: 'Thanh toán sau khi nghiệm thu (COD)',
-  momo: 'Ví điện tử MoMo (QR)',
-  zalopay: 'Ví ZaloPay (QR)',
-  stripe: 'Thẻ quốc tế (Stripe)',
+  cod: 'Thanh toán khi nghiệm thu (COD)',
+  momo: 'Ví MoMo',
+  zalopay: 'Ví ZaloPay',
+  stripe: 'Thẻ quốc tế',
 }
+
+const PAYMENT_OPTIONS = [
+  { value: 'cod', icon: 'fa-money-bill-wave', label: 'Thanh toán khi nghiệm thu (COD)' },
+  { value: 'momo', icon: 'fa-qrcode', label: 'Ví MoMo' },
+  { value: 'zalopay', icon: 'fa-qrcode', label: 'Ví ZaloPay' },
+  { value: 'stripe', icon: 'fa-credit-card', label: 'Thẻ quốc tế' },
+]
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrderCreated }) {
   const { clearCart } = useCart()
@@ -31,8 +42,22 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
   const [createdOrder, setCreatedOrder] = useState(null)
   const [submitError, setSubmitError] = useState('')
   const [paySession, setPaySession] = useState(null)
+  const [payStatus, setPayStatus] = useState('idle') // 'idle' | 'pending' | 'confirmed' | 'failed'
   const [payBusy, setPayBusy] = useState(false)
   const [payError, setPayError] = useState('')
+
+  const dialogRef = useRef(null)
+  const closeRef = useRef(null)
+  const openerRef = useRef(null)
+
+  const handleClose = () => {
+    setCreatedOrder(null)
+    setSubmitError('')
+    setPaySession(null)
+    setPayStatus('idle')
+    setPayError('')
+    onClose()
+  }
 
   useEffect(() => {
     if (!user || !isOpen) return
@@ -46,6 +71,92 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
         console.warn('Lỗi lấy điểm:', err)
       })
   }, [user, isOpen])
+
+  // Khoá scroll + trả focus về nút mở khi đóng.
+  useEffect(() => {
+    if (!isOpen) return undefined
+
+    openerRef.current = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0)
+
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.body.style.overflow = previousOverflow
+      if (openerRef.current && typeof openerRef.current.focus === 'function') {
+        openerRef.current.focus()
+      }
+    }
+  }, [isOpen])
+
+  // Đóng bằng Escape + focus trap cơ bản.
+  useEffect(() => {
+    if (!isOpen) return undefined
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        handleClose()
+        return
+      }
+
+      if (event.key !== 'Tab' || !dialogRef.current) return
+
+      const focusable = dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)
+      if (focusable.length === 0) return
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+
+      if (!dialogRef.current.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen])
+
+  // Tự động kiểm tra trạng thái thanh toán MoMo khi đang mở QR / cổng thanh toán
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !paySession?.paymentId ||
+      paySession.kind === 'stripe' ||
+      paySession.simulated ||
+      payStatus !== 'pending'
+    ) {
+      return undefined
+    }
+
+    const timer = window.setInterval(() => {
+      paymentsApi
+        .checkMoMoStatus(paySession.paymentId)
+        .then((res) => {
+          const nextStatus = res?.payment?.status
+          if (nextStatus === 'confirmed' || nextStatus === 'completed') {
+            setPayStatus('confirmed')
+          } else if (nextStatus === 'failed') {
+            setPayStatus('failed')
+            setPayError(
+              res?.payment?.gatewayMessage ||
+                'Giao dịch MoMo thất bại hoặc đã hết hạn. Vui lòng tạo mã mới.',
+            )
+          }
+        })
+        .catch(() => {})
+    }, 3000)
+
+    return () => window.clearInterval(timer)
+  }, [isOpen, paySession, payStatus])
 
   if (!isOpen) return null
 
@@ -108,14 +219,6 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
     }
   }
 
-  const handleClose = () => {
-    setCreatedOrder(null)
-    setSubmitError('')
-    setPaySession(null)
-    setPayError('')
-    onClose()
-  }
-
   // Tạo phiên thanh toán điện tử (MoMo/ZaloPay QR hoặc Stripe checkout)
   const startElectronicPayment = async () => {
     if (!createdOrder) return
@@ -124,16 +227,35 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
     try {
       const amount = createdOrder.finalAmount ?? createdOrder.totalAmount
       if (createdOrder.paymentMethod === 'stripe') {
-        const { sessionUrl } = await paymentsApi.createStripe(createdOrder.id, amount)
-        setPaySession({ kind: 'stripe', url: sessionUrl })
+        const { sessionUrl, paymentId, simulated } = await paymentsApi.createStripe(
+          createdOrder.id,
+          amount,
+        )
+        setPaySession({ kind: 'stripe', url: sessionUrl, paymentId, simulated })
+        setPayStatus(simulated ? 'confirmed' : 'pending')
         if (sessionUrl) window.open(sessionUrl, '_blank', 'noopener')
       } else {
-        const { momoUrl } = await paymentsApi.createMoMo(
+        const res = await paymentsApi.createMoMo(
           createdOrder.id,
           amount,
           `Đơn hàng #${createdOrder.id}`,
         )
-        setPaySession({ kind: createdOrder.paymentMethod, url: momoUrl })
+        const url = res?.payUrl || res?.momoUrl || ''
+        if (!url) {
+          throw new Error('Không nhận được liên kết thanh toán MoMo.')
+        }
+        setPaySession({
+          kind: createdOrder.paymentMethod,
+          url,
+          qrCodeUrl: res?.qrCodeUrl || '',
+          deeplink: res?.deeplink || '',
+          paymentId: res?.paymentId || '',
+          simulated: false,
+        })
+        setPayStatus('pending')
+        // Chuyển thẳng trình duyệt sang trang thanh toán của MoMo.
+        rememberDemoPayment(res)
+        window.location.href = url
       }
     } catch (err) {
       setPayError(err.message || 'Không tạo được phiên thanh toán. Vui lòng thử lại.')
@@ -143,164 +265,215 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
   }
 
   return (
-    <div className="order-modal-backdrop" onClick={handleClose}>
-      <div className="order-modal" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="order-modal__close" onClick={handleClose} aria-label="Đóng">
-          ✕
+    <div className="checkout-backdrop" onClick={handleClose}>
+      <div
+        ref={dialogRef}
+        className="checkout"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkout-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          ref={closeRef}
+          type="button"
+          className="checkout__close"
+          onClick={handleClose}
+          aria-label="Đóng hộp thoại đặt dịch vụ"
+        >
+          <i className="fa-solid fa-xmark" aria-hidden="true" />
         </button>
 
         {createdOrder ? (
-          <div className="order-success">
-            <div className="order-success__icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+          <div className="checkout__success">
+            <div className="checkout__success-icon">
+              <i className="fa-solid fa-circle-check" aria-hidden="true" />
             </div>
-            <h3 className="order-success__title">Đặt Dịch Vụ Thành Công!</h3>
-            <p className="order-success__desc">
-              Cảm ơn quý khách. Kỹ thuật viên sẽ liên hệ qua số điện thoại{' '}
-              <strong>{createdOrder.phone}</strong> trong vòng 15 phút để xác nhận thời gian đến
-              sửa chữa.
+            <h3 id="checkout-title" className="checkout__title">
+              Đặt dịch vụ thành công
+            </h3>
+            <p className="checkout__success-desc">
+              Thợ sẽ gọi số <strong>{createdOrder.phone}</strong> để xác nhận thời gian.
             </p>
 
-            <div className="order-success__info">
-              <div>
-                <span>Mã đơn dịch vụ:</span>
+            <div className="checkout__meta">
+              <div className="checkout__meta-row">
+                <span>Mã đơn</span>
                 <strong>#{createdOrder.id}</strong>
               </div>
-              <div>
-                <span>Tổng thanh toán:</span>
-                <strong className="text-brand">
-                  {fmtMoney(createdOrder.finalAmount ?? createdOrder.totalAmount)}
-                </strong>
+              <div className="checkout__meta-row">
+                <span>Tổng thanh toán</span>
+                <strong>{fmtMoney(createdOrder.finalAmount ?? createdOrder.totalAmount)}</strong>
               </div>
-              <div>
-                <span>Hình thức:</span>
-                <span>{PAYMENT_METHOD_LABEL[createdOrder.paymentMethod] || 'Thanh toán khi nhận hàng / nghiệm thu (COD)'}</span>
+              <div className="checkout__meta-row">
+                <span>Hình thức</span>
+                <span>
+                  {PAYMENT_METHOD_LABEL[createdOrder.paymentMethod] || 'Thanh toán khi nghiệm thu (COD)'}
+                </span>
               </div>
               {createdOrder.discountAmount > 0 && (
-                <div>
-                  <span>Giảm giá mã:</span>
+                <div className="checkout__meta-row">
+                  <span>Giảm giá mã</span>
                   <strong>-{fmtMoney(createdOrder.discountAmount)}</strong>
                 </div>
               )}
               {createdOrder.pointsDiscount > 0 && (
-                <div>
-                  <span>Giảm từ điểm thưởng:</span>
+                <div className="checkout__meta-row">
+                  <span>Giảm từ điểm thưởng</span>
                   <strong>-{fmtMoney(createdOrder.pointsDiscount)}</strong>
                 </div>
               )}
               {createdOrder.pointsToEarn > 0 && (
-                <div style={{ background: '#f0fdf4', padding: '6px 10px', borderRadius: 6, marginTop: 4 }}>
-                  <span style={{ color: '#16a34a' }}>Điểm thưởng tích luỹ dự kiến:</span>
-                  <strong style={{ color: '#16a34a', marginLeft: 6 }}>+{createdOrder.pointsToEarn} điểm</strong>
+                <div className="checkout__meta-row checkout__meta-row--earn">
+                  <span>Điểm thưởng dự kiến</span>
+                  <strong>+{createdOrder.pointsToEarn} điểm</strong>
                 </div>
               )}
             </div>
 
             {createdOrder.paymentMethod && createdOrder.paymentMethod !== 'cod' && (
-              <div className="order-payment-box" style={{ marginTop: 16, padding: 16, border: '1px solid #e2e8f0', borderRadius: 10, textAlign: 'center' }}>
-                <p style={{ fontWeight: 600, marginBottom: 8 }}>
+              <div className="checkout__pay">
+                <p className="checkout__pay-title">
                   {createdOrder.paymentMethod === 'stripe'
-                    ? 'Thanh toán bằng thẻ quốc tế (Stripe)'
+                    ? 'Thanh toán bằng thẻ quốc tế'
                     : `Thanh toán qua ${createdOrder.paymentMethod === 'zalopay' ? 'ZaloPay' : 'MoMo'}`}
                 </p>
 
-                {payError && <p className="alert alert--error">{payError}</p>}
-
-                {!paySession && (
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={startElectronicPayment}
-                    disabled={payBusy}
-                  >
-                    {payBusy ? 'Đang tạo mã thanh toán…' : 'Tạo mã thanh toán ngay'}
-                  </button>
-                )}
-
-                {paySession && paySession.kind !== 'stripe' && paySession.url && (
-                  <div>
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(paySession.url)}`}
-                      alt="Mã QR thanh toán"
-                      style={{ width: 220, height: 220, margin: '0 auto', display: 'block' }}
-                    />
-                    <p style={{ fontSize: 13, color: '#64748b', marginTop: 8 }}>
-                      Mở ứng dụng {createdOrder.paymentMethod === 'zalopay' ? 'ZaloPay' : 'MoMo'} và
-                      quét mã QR để hoàn tất thanh toán.
-                    </p>
+                {payError && (
+                  <div className="alert alert--error" role="alert">
+                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+                    <span>{payError}</span>
                   </div>
                 )}
 
+                {(!paySession || payStatus === 'failed') && (
+                  <button
+                    type="button"
+                    className={
+                      createdOrder.paymentMethod === 'stripe'
+                        ? 'btn btn--primary'
+                        : 'btn btn--momo'
+                    }
+                    onClick={startElectronicPayment}
+                    disabled={payBusy}
+                  >
+                    {payBusy
+                      ? 'Đang tạo mã...'
+                      : payStatus === 'failed'
+                        ? 'Tạo lại mã thanh toán'
+                        : createdOrder.paymentMethod === 'stripe'
+                          ? 'Tạo mã thanh toán'
+                          : 'Thanh toán qua MoMo'}
+                  </button>
+                )}
+
+                {paySession && paySession.kind !== 'stripe' && payStatus === 'confirmed' && (
+                  <div className="alert alert--success" role="status">
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                    <span>Đã xác nhận thanh toán MoMo thành công!</span>
+                  </div>
+                )}
+
+                {paySession &&
+                  paySession.kind !== 'stripe' &&
+                  paySession.url &&
+                  payStatus === 'pending' && (
+                    <div className="checkout__qr">
+                      <img
+                        className="checkout__qr-img"
+                        src={
+                          paySession.qrCodeUrl ||
+                          `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(paySession.url)}`
+                        }
+                        alt="Mã QR thanh toán"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <p className="checkout__pay-note">
+                        Quét mã bằng ứng dụng{' '}
+                        {createdOrder.paymentMethod === 'zalopay' ? 'ZaloPay' : 'MoMo'} hoặc
+                        mở cổng thanh toán bên dưới.
+                      </p>
+                      <a href={paySession.url} className="btn btn--momo">
+                        Mở cổng thanh toán MoMo
+                      </a>
+                    </div>
+                  )}
+
                 {paySession && paySession.kind === 'stripe' && (
-                  <div>
-                    <p style={{ fontSize: 13, color: '#64748b' }}>
-                      Trang thanh toán Stripe đã được mở ở tab mới. Nếu không thấy, hãy bấm nút bên
-                      dưới.
-                    </p>
+                  <div className="checkout__qr">
+                    <p className="checkout__pay-note">Trang thanh toán đã mở ở tab mới.</p>
                     <a
                       href={paySession.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn--primary"
                     >
-                      Mở trang thanh toán Stripe
+                      Mở trang thanh toán
                     </a>
                   </div>
                 )}
               </div>
             )}
 
-            <div className="order-success__actions">
+            <div className="checkout__success-actions">
               {user ? (
                 <Link to="/customer" className="btn btn--primary" onClick={handleClose}>
-                  Xem đơn dịch vụ trong tài khoản
+                  Xem đơn dịch vụ
                 </Link>
               ) : (
                 <button type="button" className="btn btn--primary" onClick={handleClose}>
                   Tiếp tục chọn dịch vụ
                 </button>
               )}
+              <button type="button" className="btn btn--outline" onClick={handleClose}>
+                Đóng
+              </button>
             </div>
           </div>
         ) : (
-          <div className="order-modal__body">
-            <div className="order-modal__header">
-              <h3>Xác Nhận Đặt Dịch Vụ ({items.length} dịch vụ)</h3>
-              <p>Vui lòng điền thông tin để kỹ thuật viên liên hệ và đến tận nơi sửa chữa.</p>
-            </div>
+          <div className="checkout__content">
+            <header className="checkout__header">
+              <h3 id="checkout-title" className="checkout__title">
+                Xác nhận đặt dịch vụ
+              </h3>
+              <p className="checkout__sub">
+                {items.length} dịch vụ · Điền thông tin để thợ liên hệ.
+              </p>
+            </header>
 
             {submitError && (
-              <div className="alert alert--error" role="alert" style={{ marginBottom: 16 }}>
+              <div className="alert alert--error" role="alert">
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             )}
 
-            {/* Danh sách dịch vụ trong đơn */}
-            <div className="order-summary-box">
-              <ul className="cart-list cart-list--compact">
-                {items.map((item) => (
-                  <li key={item.key} className="cart-item">
-                    <div className="cart-item__thumb">
-                      {item.productImage ? (
-                        <img src={item.productImage} alt={item.productName} />
-                      ) : (
-                        <span>{item.productName?.charAt(0)}</span>
-                      )}
-                    </div>
-                    <div className="cart-item__info">
-                      <div className="cart-item__name">{item.productName}</div>
-                      <div className="cart-item__meta">Dịch vụ sửa chữa</div>
-                    </div>
-                    <div className="cart-item__total">{fmtMoney(item.price * item.quantity)}</div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="checkout__items">
+              {items.map((item) => (
+                <li key={item.key} className="checkout__item">
+                  <span className="checkout__item-thumb">
+                    {item.productImage ? (
+                      <img
+                        src={item.productImage}
+                        alt={item.productName}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <i className="fa-solid fa-wrench" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="checkout__item-name">{item.productName}</span>
+                  <span className="checkout__item-price">
+                    {fmtMoney(item.price * item.quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
 
-            <form onSubmit={handleSubmit} className="order-form">
-              <div className="order-form__grid">
+            <form onSubmit={handleSubmit} className="checkout__form">
+              <div className="checkout__grid">
                 <div className="field">
                   <label htmlFor="cartReceiver">Họ và tên người nhận *</label>
                   <div className="field__control">
@@ -318,7 +491,7 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                 </div>
 
                 <div className="field">
-                  <label htmlFor="cartPhone">Số điện thoại liên hệ *</label>
+                  <label htmlFor="cartPhone">Số điện thoại *</label>
                   <div className="field__control">
                     <input
                       id="cartPhone"
@@ -331,13 +504,13 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                   {errors.phone && <span className="field__error">{errors.phone}</span>}
                 </div>
 
-                <div className="field">
+                <div className="field checkout__field--full">
                   <label htmlFor="cartAddress">Địa chỉ cần sửa chữa *</label>
                   <div className="field__control">
                     <input
                       id="cartAddress"
                       type="text"
-                      placeholder="Số nhà, ngõ/ngách, tên đường, phường/xã, quận/huyện..."
+                      placeholder="Số nhà, đường, phường/xã..."
                       value={form.address}
                       onChange={(e) => update('address', e.target.value)}
                     />
@@ -345,40 +518,38 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                   {errors.address && <span className="field__error">{errors.address}</span>}
                 </div>
 
-                <div className="field">
+                <div className="field checkout__field--full">
                   <label htmlFor="cartNote">Ghi chú thêm</label>
                   <div className="field__control">
                     <textarea
                       id="cartNote"
                       rows="2"
-                      placeholder="VD: Lắp đặt sau 14h, gọi trước khi đến..."
+                      placeholder="VD: Lắp đặt sau 14h, gọi trước khi đến."
                       value={form.note}
                       onChange={(e) => update('note', e.target.value)}
                     />
                   </div>
                 </div>
 
-                <div className="field">
+                <div className="field checkout__field--full">
                   <label>Phương thức thanh toán</label>
-                  <div className="order-payment-options">
-                    {[
-                      ['cod', 'Thanh toán sau khi nghiệm thu (COD)', 'Kiểm tra, nghiệm thu hoàn chỉnh mới thanh toán tiền mặt'],
-                      ['momo', 'MoMo / ZaloPay (Quét mã QR)', 'Quét mã QR để thanh toán qua ví điện tử MoMo hoặc ZaloPay'],
-                      ['zalopay', 'ZaloPay (Quét mã QR)', 'Thanh toán nhanh bằng ví ZaloPay'],
-                      ['stripe', 'Thẻ credit/debit (Stripe)', 'Thanh toán sécure qua cổng Stripe'],
-                    ].map(([value, label, desc]) => (
-                      <label key={value} className="order-payment-option">
+                  <div className="checkout__payments" role="radiogroup" aria-label="Phương thức thanh toán">
+                    {PAYMENT_OPTIONS.map((option) => (
+                      <label
+                        key={option.value}
+                        className={`checkout__payment${
+                          form.paymentMethod === option.value ? ' is-active' : ''
+                        }`}
+                      >
                         <input
                           type="radio"
                           name="paymentMethod"
-                          value={value}
-                          checked={form.paymentMethod === value}
+                          value={option.value}
+                          checked={form.paymentMethod === option.value}
                           onChange={(e) => update('paymentMethod', e.target.value)}
                         />
-                        <div>
-                          <strong>{label}</strong>
-                          <span>{desc}</span>
-                        </div>
+                        <i className={`fa-solid ${option.icon}`} aria-hidden="true" />
+                        <span>{option.label}</span>
                       </label>
                     ))}
                   </div>
@@ -390,7 +561,7 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                     <input
                       id="cartPromo"
                       type="text"
-                      placeholder="Nhập mã giảm giá (VD: PROMO10)..."
+                      placeholder="VD: PROMO10"
                       value={form.promoCode || ''}
                       onChange={(e) => update('promoCode', e.target.value)}
                     />
@@ -400,20 +571,19 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                   )}
                 </div>
 
-                {/* Quy đổi điểm thưởng nếu đã đăng nhập */}
                 {user ? (
-                  <div className="field loyalty-redeem-field">
+                  <div className="field checkout__field--full checkout__loyalty">
                     <label>
-                      ⭐ Điểm thưởng tích luỹ:{' '}
-                      <strong className="loyalty-available">{loyaltyPoints} điểm</strong>
-                      {loyaltyPoints > 0 && ` (quy đổi tối đa 30% giá trị đơn = ${fmtMoney(loyaltyPoints * 1000)})`}
+                      Điểm thưởng hiện có:{' '}
+                      <strong className="checkout__loyalty-value">{loyaltyPoints} điểm</strong>
                     </label>
 
                     {loyaltyPoints > 0 ? (
                       <>
-                        <div className="loyalty-redeem-row">
+                        <div className="checkout__loyalty-row">
                           <input
                             type="number"
+                            aria-label="Số điểm cần dùng"
                             min="0"
                             max={Math.min(loyaltyPoints, Math.floor((totalAmount * 0.3) / 1000))}
                             value={pointsToRedeem || ''}
@@ -422,7 +592,7 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                               const maxPts = Math.min(loyaltyPoints, Math.floor((totalAmount * 0.3) / 1000))
                               setPointsToRedeem(Math.min(val, maxPts))
                             }}
-                            placeholder="Nhập số điểm cần dùng..."
+                            placeholder="Số điểm cần dùng"
                           />
                           <button
                             type="button"
@@ -436,55 +606,55 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                           </button>
                         </div>
                         {pointsToRedeem > 0 ? (
-                          <p className="loyalty-redeem-note">
-                            🎁 Đổi {pointsToRedeem} điểm giảm ngay: <strong>{fmtMoney(pointsToRedeem * 1000)}</strong>
+                          <p className="checkout__loyalty-note">
+                            Đổi {pointsToRedeem} điểm, giảm {fmtMoney(pointsToRedeem * 1000)}.
                           </p>
                         ) : (
-                          <p className="loyalty-redeem-note" style={{ color: '#64748b' }}>
-                            * 1 điểm = 1.000 VNĐ. Nhập số điểm hoặc bấm "Dùng tối đa" để trừ tiền đơn hàng.
+                          <p className="checkout__loyalty-note">
+                            1 điểm = 1.000 VNĐ, tối đa 30% giá trị đơn.
                           </p>
                         )}
                       </>
                     ) : (
-                      <p className="loyalty-redeem-note" style={{ color: '#64748b' }}>
-                        Bạn chưa có điểm thưởng. Hoàn tất đơn này bạn sẽ tích lũy được:{' '}
-                        <strong style={{ color: '#16a34a' }}>+{Math.floor(totalAmount / 10000)} điểm</strong> (1 điểm / 10.000 VNĐ)!
+                      <p className="checkout__loyalty-note">
+                        Chưa có điểm. Đơn này tích {Math.floor(totalAmount / 10000)} điểm.
                       </p>
                     )}
                   </div>
                 ) : null}
               </div>
 
-              {/* Bảng tính tổng tiền */}
-              <div className="order-pricing-summary">
-                <div className="order-pricing-row">
-                  <span>Tạm tính ({items.length} dịch vụ):</span>
+              <div className="checkout__pricing">
+                <div className="checkout__pricing-row">
+                  <span>Tạm tính</span>
                   <span>{fmtMoney(totalAmount)}</span>
                 </div>
                 {discountPreview > 0 && (
-                  <div className="order-pricing-row">
-                    <span>Giảm giá ({promoCode}):</span>
+                  <div className="checkout__pricing-row">
+                    <span>Giảm giá ({promoCode})</span>
                     <span>-{fmtMoney(discountPreview)}</span>
                   </div>
                 )}
                 {pointsToRedeem > 0 && (
-                  <div className="order-pricing-row">
-                    <span>Giảm từ điểm thưởng ({pointsToRedeem} điểm):</span>
+                  <div className="checkout__pricing-row">
+                    <span>Giảm từ điểm ({pointsToRedeem} điểm)</span>
                     <span>-{fmtMoney(pointsToRedeem * 1000)}</span>
                   </div>
                 )}
-                <div className="order-pricing-row order-pricing-row--total">
-                  <span>Tổng tiền thanh toán:</span>
-                  <strong>{fmtMoney(Math.max(0, totalAmount - discountPreview - pointsToRedeem * 1000))}</strong>
+                <div className="checkout__pricing-row checkout__pricing-row--total">
+                  <span>Tổng tiền</span>
+                  <strong>
+                    {fmtMoney(Math.max(0, totalAmount - discountPreview - pointsToRedeem * 1000))}
+                  </strong>
                 </div>
               </div>
 
-              <div className="order-form__actions">
+              <div className="checkout__actions">
                 <button type="button" className="btn btn--outline" onClick={handleClose} disabled={busy}>
-                  Hủy bỏ
+                  Hủy
                 </button>
                 <button type="submit" className="btn btn--primary" disabled={busy}>
-                  {busy ? 'Đang xử lý đặt hàng…' : 'Xác nhận đặt hàng ngay'}
+                  {busy ? 'Đang xử lý...' : 'Xác nhận đặt hàng'}
                 </button>
               </div>
             </form>

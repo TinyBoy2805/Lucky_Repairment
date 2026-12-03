@@ -19,7 +19,17 @@ export default function Placeholder({ icon, title, description }) {
 
   return (
     <div className="placeholder">
-      <div className="placeholder__icon">{icon}</div>
+      <div className="placeholder__icon" aria-hidden="true">
+        {icon ? (
+          typeof icon === 'string' ? (
+            <i className={icon} />
+          ) : (
+            icon
+          )
+        ) : (
+          <i className="fa-solid fa-wrench" />
+        )}
+      </div>
       <h1>{title}</h1>
       <p>{description}</p>
 
@@ -30,7 +40,11 @@ export default function Placeholder({ icon, title, description }) {
           onClick={handleLogout}
           disabled={busy}
         >
-          {busy ? 'Đang đăng xuất...' : 'Đăng xuất'}
+          <i
+            className={`fa-solid ${busy ? 'fa-spinner fa-spin' : 'fa-arrow-right-from-bracket'}`}
+            aria-hidden="true"
+          />
+          {busy ? 'Đang đăng xuất' : 'Đăng xuất'}
         </button>
       </div>
     </div>

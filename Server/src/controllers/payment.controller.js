@@ -5,8 +5,11 @@ import {
   listPayments,
   updatePayment,
   createMoMoPayment,
+  createMoMoWalletDebtPayment,
   createStripeCheckoutSession,
   momoCallback,
+  verifyMoMoReturn,
+  checkMoMoPaymentStatus,
 } from '../services/payment.service.js'
 
 /** GET /api/payments */
@@ -17,7 +20,7 @@ export const index = asyncHandler(async (req, res) => {
 
 /** GET /api/payments/:id */
 export const show = asyncHandler(async (req, res) => {
-  const payment = await getPayment(req.params.id)
+  const payment = await getPayment(req.params.id, req.profile)
   res.json({ payment })
 })
 
@@ -34,29 +37,60 @@ export const update = asyncHandler(async (req, res) => {
   res.json({ payment })
 })
 
-/** POST /api/payments/momo/create — Tạo URL thanh toán MoMo */
+/** POST /api/payments/momo/create — Tạo giao dịch MoMo cho đơn dịch vụ hoặc yêu cầu sửa chữa */
 export const moMoCreate = asyncHandler(async (req, res) => {
-  const { orderId, amount, description } = req.body ?? {}
-  if (!orderId || !amount) {
-    return res.status(400).json({ error: 'Thiếu orderId hoặc amount.' })
+  const { orderId, requestId, description } = req.body ?? {}
+  if (!orderId && !requestId) {
+    return res.status(400).json({ error: 'Thiếu orderId hoặc requestId.' })
   }
-  const result = await createMoMoPayment({ id: req.params.id, actor: req.profile, orderId, amount, description })
-  res.json(result)
-})
-
-/** POST /api/payments/stripe/create — Tạo Stripe checkout session */
-export const stripeCreate = asyncHandler(async (req, res) => {
-  const { orderId, amount } = req.body ?? {}
-  if (!orderId || !amount) {
-    return res.status(400).json({ error: 'Thiếu orderId hoặc amount.' })
-  }
-  const result = await createStripeCheckoutSession({ id: req.params.id, actor: req.profile, orderId, amount })
-  res.json(result)
-})
-
-/** GET /api/payments/momo/callback — Callback MoMo (từ server MoMo) */
-export const moMoCallback = asyncHandler(async (req, res) => {
-  await momoCallback(req, res, (error) => {
-    throw error
+  // Số tiền luôn lấy từ dữ liệu đã lưu trên server, không dùng amount client gửi.
+  const result = await createMoMoPayment({
+    actor: req.profile,
+    orderId,
+    requestId,
+    description,
   })
+  res.json(result)
+})
+
+/** POST /api/payments/stripe/create — Tạo Stripe checkout cho đơn dịch vụ hoặc yêu cầu sửa chữa */
+export const stripeCreate = asyncHandler(async (req, res) => {
+  const { orderId, requestId } = req.body ?? {}
+  if (!orderId && !requestId) {
+    return res.status(400).json({ error: 'Thiếu orderId hoặc requestId.' })
+  }
+  const result = await createStripeCheckoutSession({
+    actor: req.profile,
+    orderId,
+    requestId,
+  })
+  res.json(result)
+})
+
+/** POST /api/payments/momo/wallet-debt — Thợ tạo giao dịch MoMo để nạp tiền vào Ví nợ */
+export const moMoWalletDebtCreate = asyncHandler(async (req, res) => {
+  const { amount, description } = req.body ?? {}
+  const result = await createMoMoWalletDebtPayment({
+    actor: req.profile,
+    amount,
+    description,
+  })
+  res.json(result)
+})
+
+/** POST /api/payments/momo/verify — Xác thực kết quả redirect từ cổng MoMo */
+export const moMoVerify = asyncHandler(async (req, res) => {
+  const result = await verifyMoMoReturn(req.body ?? {})
+  res.json(result)
+})
+
+/** GET /api/payments/:id/momo-status — Kiểm tra trạng thái giao dịch MoMo (polling) */
+export const moMoStatus = asyncHandler(async (req, res) => {
+  const result = await checkMoMoPaymentStatus(req.params.id, req.profile)
+  res.json(result)
+})
+
+/** POST /api/payments/momo/callback | /api/momo/ipn — IPN callback từ MoMo */
+export const moMoCallback = asyncHandler(async (req, res) => {
+  await momoCallback(req, res)
 })

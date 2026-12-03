@@ -12,7 +12,20 @@ const RANGES = [
   { value: 'all', label: 'Tất cả' },
 ]
 
-const COLORS = ['#2563eb', '#0ea5e9', '#14b8a6', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b']
+const COLORS = ['#ea580c', '#f59e0b', '#d97706', '#b45309', '#78716c', '#a8a29e', '#15803d']
+
+const TOOLTIP = {
+  contentStyle: {
+    background: '#fff',
+    border: '1px solid #e7e5e4',
+    borderRadius: 8,
+    boxShadow: '0 1px 2px rgba(28, 25, 23, 0.06)',
+    fontSize: 12,
+    color: '#292524',
+  },
+  labelStyle: { color: '#1c1917', fontWeight: 600 },
+  itemStyle: { color: '#292524' },
+}
 
 export default function StatsPieChart() {
   const [range, setRange] = useState('30d')
@@ -31,18 +44,21 @@ export default function StatsPieChart() {
   return (
     <section className="card">
       <div className="card__header">
-        <h2 className="card__title">Cơ cấu doanh thu</h2>
+        <h2 className="card__title">
+          <i className="fa-solid fa-chart-pie" aria-hidden="true" />
+          Cơ cấu doanh thu
+        </h2>
         <div className="range-tabs">
           <button
             type="button"
-            className={`btn btn--sm ${by === 'category' ? 'btn--primary' : 'btn--outline'}`}
+            className={`range-tabs__item ${by === 'category' ? 'is-active' : ''}`}
             onClick={() => setBy('category')}
           >
             Theo danh mục
           </button>
           <button
             type="button"
-            className={`btn btn--sm ${by === 'brand' ? 'btn--primary' : 'btn--outline'}`}
+            className={`range-tabs__item ${by === 'brand' ? 'is-active' : ''}`}
             onClick={() => setBy('brand')}
           >
             Theo thương hiệu
@@ -55,7 +71,7 @@ export default function StatsPieChart() {
           <button
             key={option.value}
             type="button"
-            className={`btn btn--sm ${range === option.value ? 'btn--primary' : 'btn--outline'}`}
+            className={`range-tabs__item ${range === option.value ? 'is-active' : ''}`}
             onClick={() => setRange(option.value)}
           >
             {option.label}
@@ -63,14 +79,14 @@ export default function StatsPieChart() {
         ))}
       </div>
 
-      {loading && <p className="muted">Đang tải dữ liệu…</p>}
+      {loading && <p className="chart-note">Đang tải dữ liệu…</p>}
       {!loading && error && <p className="alert alert--error">{error}</p>}
       {!loading && !error && rows.length === 0 && (
-        <p className="muted">Chưa có dữ liệu trong khoảng thời gian này.</p>
+        <p className="chart-note">Chưa có dữ liệu trong khoảng thời gian này.</p>
       )}
 
       {!loading && !error && rows.length > 0 && (
-        <div style={{ width: '100%', height: 320 }}>
+        <div className="chart-box">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -79,7 +95,7 @@ export default function StatsPieChart() {
                 nameKey="name"
                 cx="50%"
                 cy="50%"
-                outerRadius={110}
+                outerRadius={100}
                 label={({ name, percent }) => `${name} (${Math.round(percent * 100)}%)`}
                 labelLine={false}
               >
@@ -88,6 +104,7 @@ export default function StatsPieChart() {
                 ))}
               </Pie>
               <Tooltip
+                {...TOOLTIP}
                 formatter={(value, name) => [
                   `${fmtMoney(value)} (${total ? Math.round((value / total) * 100) : 0}%)`,
                   name,

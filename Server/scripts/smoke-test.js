@@ -280,10 +280,13 @@ async function main() {
     check('xem ví → 200, số dư 0', res.status === 200 && res.data.wallet?.balance === 0, res.data)
 
     res = await api('POST', '/api/wallet/deposit', { token: tokens.customer, body: { amount: 100000 } })
-    check('nạp 100000 → 201, số dư 100000', res.status === 201 && res.data.wallet?.balance === 100000, res.data?.wallet)
+    check('customer tự nạp tiền → 403', res.status === 403, res.status)
 
-    res = await api('POST', '/api/wallet/deposit', { token: tokens.customer, body: { amount: -5 } })
-    check('nạp số âm → 400', res.status === 400, res.status)
+    res = await api('POST', '/api/wallet/deposit', { token: tokens.admin, body: { uid: TEST_USERS.customer.uid, amount: 100000 } })
+    check('admin nạp 100000 cho khách → 201, số dư 100000', res.status === 201 && res.data.wallet?.balance === 100000, res.data?.wallet)
+
+    res = await api('POST', '/api/wallet/deposit', { token: tokens.admin, body: { amount: -5 } })
+    check('admin nạp số âm → 400', res.status === 400, res.status)
 
     res = await api('POST', '/api/wallet/withdraw', { token: tokens.customer, body: { amount: 999999999 } })
     check('rút quá số dư → 409', res.status === 409, res.status)
@@ -317,13 +320,22 @@ async function main() {
     if (paymentId) created.paymentIds.push(paymentId)
 
     res = await api('PATCH', `/api/payments/${paymentId}`, { token: tokens.customer, body: { action: 'confirm' } })
-    check('xác nhận payment → confirmed', res.status === 200 && res.data.payment?.status === 'confirmed', res.data?.payment?.status)
+    check('customer tự xác nhận payment → 403', res.status === 403, res.status)
 
-    res = await api('PATCH', `/api/payments/${paymentId}`, { token: tokens.customer, body: { action: 'confirm' } })
-    check('xác nhận lần 2 → 409', res.status === 409, res.status)
+    res = await api('PATCH', `/api/payments/${paymentId}`, { token: tokens.admin, body: { action: 'confirm' } })
+    check('admin xác nhận payment → confirmed', res.status === 200 && res.data.payment?.status === 'confirmed', res.data?.payment?.status)
+
+    res = await api('PATCH', `/api/payments/${paymentId}`, { token: tokens.admin, body: { action: 'confirm' } })
+    check('admin xác nhận lần 2 → 409', res.status === 409, res.status)
 
     res = await api('PATCH', `/api/payments/${paymentId}`, { token: tokens.stranger, body: { action: 'confirm' } })
     check('người khác xác nhận payment → 403', res.status === 403, res.status)
+
+    res = await api('GET', `/api/payments/${paymentId}`, { token: tokens.customer })
+    check('chủ payment xem chi tiết → 200', res.status === 200 && res.data.payment?.id === paymentId, res.status)
+
+    res = await api('GET', `/api/payments/${paymentId}`, { token: tokens.stranger })
+    check('người khác xem payment → 403', res.status === 403, res.status)
 
     // ===== Chats =====
     section('CHATS')
@@ -434,6 +446,7 @@ async function main() {
 
     // ===== Đơn dịch vụ (orders) + đánh giá đơn =====
     section('ĐƠN DỊCH VỤ (ORDERS) + ĐÁNH GIÁ ĐƠN')
+    // Client cố tình gửi giá 1đ + giảm giá khống: server phải tự tính lại từ dịch vụ.
     res = await api('POST', '/api/orders', {
       token: tokens.customer,
       body: {
@@ -441,8 +454,10 @@ async function main() {
         phone: '0900000000',
         address: '1 Test',
         paymentMethod: 'cod',
+        promoCode: 'PROMO10',
+        discountAmount: 99999999,
         items: [
-          { productId: serviceId, productName: 'Smoke dịch vụ', price: 100000, quantity: 999 },
+          { productId: serviceId, productName: 'Giá giả', price: 1, quantity: 2 },
         ],
       },
     })
@@ -451,8 +466,54 @@ async function main() {
       res.status === 201 && res.data.order?.status === 'pending',
       res.status,
     )
+    check(
+      'server bỏ qua giá client, tính theo startingPrice',
+      res.data?.order?.totalAmount === 200000 && res.data?.order?.items?.[0]?.price === 100000,
+      res.data?.order,
+    )
+    check(
+      'server tự tính giảm giá 10% (bỏ discountAmount client)',
+      res.data?.order?.discountAmount === 20000 && res.data?.order?.finalAmount === 180000,
+      res.data?.order,
+    )
     const orderId = res.data.order?.id
     if (orderId) created.orderIds.push(orderId)
+
+    // MoMo Sandbox thật: mặc định KHÔNG gọi cổng để tránh tạo giao dịch ngoài ý muốn.
+    // Bật bằng biến môi trường SMOKE_MOMO=1 khi muốn kiểm tra luồng tạo thanh toán thật.
+    if (orderId && process.env.SMOKE_MOMO === '1') {
+      res = await api('POST', '/api/payments/momo/create', {
+        token: tokens.customer,
+        body: { orderId, amount: 1, description: 'Smoke MoMo' },
+      })
+      check(
+        'MoMo Sandbox dùng số tiền server, bỏ qua amount client',
+        res.status === 200 &&
+          res.data?.simulated === false &&
+          res.data?.amount === 180000 &&
+          typeof res.data?.payUrl === 'string' &&
+          res.data.payUrl.startsWith('https://'),
+        res.data,
+      )
+      const firstPaymentId = res.data?.paymentId
+      if (firstPaymentId) created.paymentIds.push(firstPaymentId)
+
+      if (firstPaymentId) {
+        res = await api('POST', '/api/payments/momo/create', {
+          token: tokens.customer,
+          body: { orderId, amount: 1, description: 'Smoke MoMo lần 2' },
+        })
+        check(
+          'gọi MoMo lần 2 → dùng lại giao dịch đang mở (không tạo trùng)',
+          res.status === 200 &&
+            res.data?.paymentId === firstPaymentId &&
+            res.data?.reused === true,
+          res.data,
+        )
+      }
+    } else if (orderId) {
+      console.log('  - Bỏ qua kiểm tra MoMo Sandbox (đặt SMOKE_MOMO=1 để bật).')
+    }
 
     res = await api('POST', '/api/orders', {
       token: tokens.customer,
@@ -481,6 +542,46 @@ async function main() {
       },
     })
     check('tạo đơn sai phương thức thanh toán → 400', res.status === 400, res.status)
+
+    res = await api('POST', '/api/orders', {
+      token: tokens.customer,
+      body: {
+        receiverName: 'A',
+        phone: '0900000000',
+        address: '1 Test',
+        promoCode: 'KHONG-CO',
+        discountAmount: 99999999,
+        items: [{ productId: serviceId, price: 1, quantity: 1 }],
+      },
+    })
+    check('mã khuyến mãi không tồn tại → 400 (không nhận giảm giá client)', res.status === 400, res.status)
+
+    res = await api('POST', '/api/orders', {
+      token: tokens.customer,
+      body: {
+        receiverName: 'A',
+        phone: '0900000000',
+        address: '1 Test',
+        items: [{ productId: 'khong-ton-tai-xyz', price: 1, quantity: 1 }],
+      },
+    })
+    check('dịch vụ không tồn tại → 404', res.status === 404, res.status)
+
+    res = await api('POST', `/api/orders/${orderId}/pay`, { token: tokens.customer, body: {} })
+    check('customer tự xác nhận thanh toán đơn → 403', res.status === 403, res.status)
+
+    res = await api('PATCH', `/api/orders/${orderId}`, {
+      token: tokens.admin,
+      body: { status: 'completed' },
+    })
+    check('admin nhảy cóc pending → completed → 409', res.status === 409, res.status)
+
+    res = await api('POST', `/api/orders/${orderId}/pay`, { token: tokens.admin, body: {} })
+    check(
+      'admin xác nhận COD → payment_verified',
+      res.status === 200 && res.data.order?.status === 'payment_verified',
+      res.data?.order?.status,
+    )
 
     res = await api('POST', '/api/ratings', { token: tokens.customer, body: { orderId, score: 5 } })
     check('đánh giá đơn chưa completed → 409', res.status === 409, res.status)
@@ -537,7 +638,7 @@ async function main() {
     )
 
     check(
-      'trang chủ: bán chạy chứa dịch vụ vừa đặt (qty 999)',
+      'trang chủ: bán chạy chứa dịch vụ vừa đặt',
       (res.data.home?.bestSellers || []).some((s) => s.id === serviceId),
       (res.data.home?.bestSellers || []).map((s) => s.id),
     )
@@ -558,10 +659,21 @@ async function main() {
     )
 
     res = await api('GET', '/api/services?sort=sales', { token: tokens.customer })
+    const salesList = res.data.services || []
     check(
-      'sort=sales: dịch vụ bán chạy nhất đứng đầu',
-      res.status === 200 && res.data.services?.[0]?.id === serviceId,
-      res.data?.services?.slice(0, 3).map((s) => s.id),
+      'sort=sales: danh sách giảm dần theo lượt bán',
+      res.status === 200 &&
+        salesList.every(
+          (item, index) =>
+            index === 0 ||
+            (Number(salesList[index - 1].salesCount) || 0) >= (Number(item.salesCount) || 0),
+        ),
+      salesList.slice(0, 3).map((s) => [s.id, s.salesCount]),
+    )
+    check(
+      'sort=sales: đơn vừa tạo được cộng vào lượt bán (>= 2)',
+      (Number(salesList.find((s) => s.id === serviceId)?.salesCount) || 0) >= 2,
+      salesList.find((s) => s.id === serviceId)?.salesCount,
     )
 
     res = await api('GET', '/api/services/home', { token: tokens.customer })
@@ -619,7 +731,7 @@ async function main() {
     )
     check(
       'doanh thu khoảng tuỳ chọn bao gồm đơn vừa tạo',
-      res.data.stats?.orders?.revenueInRange >= 100000 * 999,
+      res.data.stats?.orders?.revenueInRange >= 200000,
       res.data?.stats?.orders?.revenueInRange,
     )
 

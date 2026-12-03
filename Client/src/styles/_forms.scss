@@ -1,8 +1,9 @@
 @use 'variables' as *;
+@use 'mixins' as *;
 
 .form {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   text-align: left;
 
   &__meta {
@@ -16,16 +17,19 @@
 
   &__check {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
+    font-size: 13.5px;
+    line-height: 1.5;
     color: $text-muted;
     cursor: pointer;
     user-select: none;
 
     input {
+      flex: none;
       width: 16px;
       height: 16px;
-      margin: 0;
+      margin: 2px 0 0;
       accent-color: $brand;
       cursor: pointer;
     }
@@ -38,17 +42,42 @@
   &__link {
     color: $brand;
     font-weight: 600;
-    text-decoration: none;
 
     &:hover {
       text-decoration: underline;
+      text-underline-offset: 3px;
     }
   }
 
   &__hint {
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: 13.5px;
+    line-height: 1.55;
     color: $text-muted;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+
+    @include respond(sm) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__section {
+    display: grid;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid $border;
   }
 }
 
@@ -59,6 +88,7 @@
   gap: 8px;
 
   &__option {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -69,7 +99,7 @@
     color: $text-muted;
     background: $white;
     border: 1px solid $border;
-    border-radius: $radius;
+    border-radius: $radius-sm;
     cursor: pointer;
     user-select: none;
     transition:
@@ -77,8 +107,12 @@
       border-color $transition,
       background $transition;
 
+    i {
+      font-size: 14px;
+    }
+
     &:hover {
-      border-color: #cbd5e1;
+      border-color: $border-strong;
     }
 
     input {
@@ -87,10 +121,15 @@
       pointer-events: none;
     }
 
+    &:has(input:focus-visible) {
+      outline: 2px solid $brand;
+      outline-offset: 2px;
+    }
+
     &.is-active {
-      color: $brand;
+      color: $brand-dark;
       background: $brand-soft;
-      border-color: $brand;
+      border-color: $brand-border;
     }
   }
 }
@@ -101,7 +140,7 @@
   text-align: left;
 
   > label {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
     color: $text;
   }
@@ -113,15 +152,16 @@
   }
 
   input,
-  textarea {
+  textarea,
+  select {
     width: 100%;
-    padding: 12px 14px;
+    padding: 11px 13px;
     font-family: inherit;
-    font-size: 15px;
+    font-size: 14.5px;
     color: $text;
     background: $white;
     border: 1px solid $border;
-    border-radius: $radius;
+    border-radius: $radius-sm;
     outline: none;
     transition:
       border-color $transition,
@@ -131,63 +171,187 @@
       color: $text-light;
     }
 
+    &:hover:not(:disabled) {
+      border-color: $border-strong;
+    }
+
     &:focus {
       border-color: $brand;
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
     }
+
+    &:disabled {
+      background: $gray-50;
+      color: $text-muted;
+      cursor: not-allowed;
+    }
+  }
+
+  select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%2378716c'%3E%3Cpath d='M4.2 6.2a1 1 0 0 1 1.4 0L8 8.6l2.4-2.4a1 1 0 1 1 1.4 1.4l-3.1 3.1a1 1 0 0 1-1.4 0L4.2 7.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+    cursor: pointer;
   }
 
   textarea {
     resize: vertical;
-    min-height: 92px;
-    line-height: 1.5;
+    min-height: 90px;
+    line-height: 1.55;
   }
 
   // input có nút bấm bên phải (show/hide password)
   &--action {
     input {
-      padding-right: 48px;
+      padding-right: 46px;
     }
   }
 
   &__action {
     position: absolute;
-    right: 6px;
+    right: 5px;
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     background: none;
     border: none;
-    border-radius: $radius-sm;
+    border-radius: $radius-xs;
     color: $text-muted;
     cursor: pointer;
+
+    i,
+    svg {
+      font-size: 14px;
+    }
 
     &:hover {
       background: $gray-100;
       color: $text;
     }
+  }
 
-    svg {
-      width: 18px;
-      height: 18px;
-    }
+  &__hint {
+    font-size: 12.5px;
+    color: $text-muted;
   }
 
   &--error {
     input,
-    textarea {
+    textarea,
+    select {
       border-color: $danger;
 
       &:focus {
-        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+        box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
       }
     }
   }
 
   &__error {
-    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
     color: $danger;
+  }
+}
+
+// ===== OTP input (2FA / thao tác nhạy cảm) =====
+.otp-input {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+
+  &__label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $text;
+  }
+
+  &__field {
+    width: 100%;
+    padding: 12px 14px;
+    font-family: $font-mono;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    text-align: center;
+    color: $text;
+    background: $white;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    outline: none;
+    transition:
+      border-color $transition,
+      box-shadow $transition;
+
+    &::placeholder {
+      color: $text-light;
+      letter-spacing: 0.4em;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: $border-strong;
+    }
+
+    &:focus {
+      border-color: $brand;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+    }
+
+    &:disabled {
+      background: $gray-50;
+      color: $text-muted;
+      cursor: not-allowed;
+    }
+  }
+
+  &.is-error &__field {
+    border-color: $danger;
+
+    &:focus {
+      box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
+    }
+  }
+}
+
+.otp-block {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  text-align: left;
+  background: $brand-soft;
+  border: 1px solid $brand-border;
+  border-radius: $radius;
+
+  .btn {
+    justify-self: start;
+  }
+}
+
+// Nút trông như link (dùng cho "Huỷ" trong form)
+.form__link--button {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: $brand;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:disabled {
+    color: $text-light;
+    cursor: not-allowed;
+    text-decoration: none;
   }
 }

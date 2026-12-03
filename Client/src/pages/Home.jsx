@@ -1,81 +1,139 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ServiceBookingModal from '../components/ServiceBookingModal.jsx'
 import { servicesApi } from '../lib/services.js'
+import { serviceFallbackImage, serviceImage } from '../lib/media.js'
 
-const EMPTY_HOME = { bestSellers: [], newest: [], mostViewed: [], recommended: [] }
+const HERO_IMAGE =
+  'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=70'
 
-/** Thẻ dịch vụ dùng chung cho các mục trên trang chủ. */
-function HomeServiceCard({ service, onBook }) {
-  return (
-    <div className="service-item-card">
-      <div className="service-item-card__thumb">
-        <img src={service.image} alt={service.title} />
-        <span className="service-item-card__badge">
-          {service.category === 'electric' ? 'Điện' : 'Nước'}
-        </span>
-        <span className="service-item-card__badge-time">15–30 phút</span>
-      </div>
+const CATEGORY_TABS = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'electric', label: 'Điện', icon: 'fa-bolt' },
+  { key: 'water', label: 'Nước', icon: 'fa-faucet-drip' },
+]
 
-      <div className="service-item-card__body">
-        <span className="service-item-card__cat-label">{service.categoryName}</span>
-        <h3 className="service-item-card__title">
-          <Link to={`/services/${service.id}`}>{service.title}</Link>
-        </h3>
-        <p className="service-item-card__desc">{service.shortDesc}</p>
-        <div className="service-item-card__price">
-          <span>Giá tham khảo:</span>
-          <strong>{service.priceDisplay}</strong>
-        </div>
-      </div>
-
-      <div className="service-item-card__foot">
-        <Link to={`/services/${service.id}`} className="btn btn--outline btn--sm">
-          Xem chi tiết
-        </Link>
-        <button
-          type="button"
-          className="btn btn--primary btn--sm"
-          onClick={() => onBook(service)}
-        >
-          Đặt lịch ngay
-        </button>
-      </div>
-    </div>
-  )
+const CATEGORY_ICON = {
+  electric: 'fa-bolt',
+  water: 'fa-faucet-drip',
 }
 
-/** Một khối dịch vụ trên trang chủ (ẩn nếu không có dữ liệu). */
-function HomeServiceSection({ title, desc, services, onBook }) {
-  if (!services || services.length === 0) return null
+const PROCESS_STEPS = [
+  {
+    number: '01',
+    icon: 'fa-calendar-days',
+    title: 'Đặt lịch',
+    desc: 'Chọn dịch vụ và khung giờ bạn muốn.',
+  },
+  {
+    number: '02',
+    icon: 'fa-phone',
+    title: 'Xác nhận',
+    desc: 'Thợ gọi lại trong 5 phút để chốt lịch.',
+  },
+  {
+    number: '03',
+    icon: 'fa-receipt',
+    title: 'Báo giá',
+    desc: 'Kiểm tra tại nhà, báo giá trước khi sửa.',
+  },
+  {
+    number: '04',
+    icon: 'fa-circle-check',
+    title: 'Hoàn tất',
+    desc: 'Chạy thử, dọn dẹp và kích hoạt bảo hành.',
+  },
+]
+
+const PRICING_ROWS = [
+  { item: 'Khảo sát sự cố điện, nước', price: '50.000 – 100.000đ', time: '20–30 phút' },
+  { item: 'Xử lý chập điện, mất điện cục bộ', price: 'Từ 200.000đ', time: '45–90 phút' },
+  { item: 'Thay aptomat, cầu dao chống giật', price: '80.000 – 150.000đ', time: '30 phút' },
+  { item: 'Lắp bóng đèn, công tắc, ổ cắm', price: '60.000 – 120.000đ', time: '20–30 phút' },
+  { item: 'Lắp quạt trần, quạt hút thông gió', price: '150.000 – 250.000đ', time: '45–60 phút' },
+  { item: 'Xử lý rò rỉ, bục vỡ đường ống', price: 'Từ 150.000đ', time: '60–120 phút' },
+  { item: 'Thông tắc bồn cầu, chậu rửa, thoát sàn', price: '250.000 – 450.000đ', time: '30–60 phút' },
+  { item: 'Sửa hoặc lắp máy bơm nước', price: '200.000 – 350.000đ', time: '45–90 phút' },
+  { item: 'Lắp bình nóng lạnh gia đình', price: '200.000 – 300.000đ', time: '60–90 phút' },
+]
+
+/** Thẻ dịch vụ trên trang chủ: ảnh 4:3, tên, giá, 2 nút. */
+function HomeServiceCard({ service, onBook }) {
+  const fallback = serviceFallbackImage(service.category)
+  const [src, setSrc] = useState(serviceImage(service))
+  const catType = service.category === 'water' ? 'water' : service.category === 'electric' ? 'electric' : 'other'
+
+  const handleError = () => {
+    if (src !== fallback) setSrc(fallback)
+    else setSrc('')
+  }
+
   return (
-    <div style={{ marginBottom: 36 }}>
-      <div className="home-section__header">
-        <h3 className="home-section__title" style={{ fontSize: 22 }}>
-          {title}
+    <article className={`home-service-card home-service-card--${catType}`}>
+      <div className="home-service-card__media">
+        {src ? (
+          <img
+            src={src}
+            alt={service.title}
+            loading="lazy"
+            decoding="async"
+            onError={handleError}
+          />
+        ) : (
+          <span className="home-service-card__media-fallback">
+            <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
+          </span>
+        )}
+        <span className={`home-service-card__cat home-service-card__cat--${catType}`}>
+          <i className={`fa-solid ${CATEGORY_ICON[service.category] || 'fa-wrench'}`} aria-hidden="true" />
+          {service.category === 'electric'
+            ? 'Điện'
+            : service.category === 'water'
+              ? 'Nước'
+              : 'Dịch vụ'}
+        </span>
+      </div>
+
+      <div className="home-service-card__body">
+        <h3 className="home-service-card__title">
+          <Link to={`/services/${service.id}`}>{service.title}</Link>
         </h3>
-        {desc && <p className="home-section__desc">{desc}</p>}
+        <span className="home-service-card__price">{service.priceDisplay}</span>
       </div>
-      <div className="services-grid">
-        {services.map((service) => (
-          <HomeServiceCard key={service.id} service={service} onBook={onBook} />
-        ))}
+
+      <div className="home-service-card__actions">
+        <Link to={`/services/${service.id}`} className="btn btn--outline btn--sm">
+          Chi tiết
+        </Link>
+        <button type="button" className="btn btn--primary btn--sm" onClick={() => onBook(service)}>
+          Đặt lịch
+        </button>
       </div>
-    </div>
+    </article>
   )
 }
 
 export default function Home() {
   const navigate = useNavigate()
-  const [home, setHome] = useState(EMPTY_HOME)
+  const [services, setServices] = useState([])
   const [selectedService, setSelectedService] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [activeCategory, setActiveCategory] = useState('all')
+  const [heroImageFailed, setHeroImageFailed] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
+
     servicesApi
-      .home()
-      .then((data) => setHome({ ...EMPTY_HOME, ...(data?.home || {}) }))
+      .list({ sort: 'sales' })
+      .then((data) => {
+        if (!cancelled) setServices(data?.services ?? [])
+      })
       .catch((err) => console.warn('Không thể tải dịch vụ trang chủ:', err))
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const openBooking = (service) => {
@@ -92,197 +150,153 @@ export default function Home() {
     }
   }
 
+  const featuredServices = useMemo(() => services.slice(0, 9), [services])
+
+  const visibleServices =
+    activeCategory === 'all'
+      ? featuredServices
+      : featuredServices.filter((service) => service.category === activeCategory)
+
   return (
     <>
-
-      {/* ===== Hero Section ===== */}
+      {/* ===== Hero ===== */}
       <section className="home-hero">
         <div className="home-container home-hero__inner">
           <div className="home-hero__content">
-            <div className="home-badge">
-              <span className="home-badge__dot" />
-              Sửa chữa điện nước tại nhà 24/7
-            </div>
+            <span className="home-badge">
+              <i className="fa-solid fa-clock" aria-hidden="true" />
+              Có mặt trong 30 phút
+            </span>
+
             <h1 className="home-hero__title">
-              Đặt Lịch Sửa Chữa <span>Điện & Nước</span> Nhanh Chóng
+              Sửa <span className="home-hero__electric">điện</span>{' '}
+              <span className="home-hero__water">nước</span> tại nhà trong 30 phút
             </h1>
+
             <p className="home-hero__desc">
-              Kỹ thuật viên có mặt sau 15–30 phút. Báo giá công khai trước khi sửa chữa, không phát sinh phụ phí và bảo hành dài hạn.
+              Thợ có chứng chỉ, báo giá trước khi sửa và bảo hành tới 12 tháng.
             </p>
 
-            <div className="home-hero__cta">
-              <button
-                type="button"
-                className="btn btn--primary home-hero__btn-main"
-                onClick={handleBookingClick}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  width="20"
-                  height="20"
-                  aria-hidden="true"
-                >
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-                Đặt lịch sửa ngay
+            <div className="home-hero__actions">
+              <button type="button" className="btn btn--primary" onClick={handleBookingClick}>
+                <i className="fa-solid fa-calendar-days" aria-hidden="true" />
+                Đặt lịch
               </button>
-
-              <a href="tel:19006868" className="btn btn--outline home-hero__btn-call">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  width="18"
-                  height="18"
-                  aria-hidden="true"
-                >
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                </svg>
-                Hotline: 1900 6868
+              <a href="tel:19006868" className="btn btn--outline">
+                <i className="fa-solid fa-phone" aria-hidden="true" />
+                1900 6868
               </a>
+            </div>
+
+            <div className="home-hero__chips">
+              <span className="home-hero__chip">
+                <i className="fa-solid fa-shield-halved" aria-hidden="true" />
+                Bảo hành 12 tháng
+              </span>
+              <span className="home-hero__chip">
+                <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                Thợ có chứng chỉ
+              </span>
+              <span className="home-hero__chip">
+                <i className="fa-solid fa-receipt" aria-hidden="true" />
+                Giá báo trước
+              </span>
             </div>
           </div>
 
-          <div className="home-hero__card-box">
-            <div className="home-hero-card">
-              <div className="home-hero-card__header">
-                <h3>Gọi Thợ Nhanh</h3>
-              </div>
-              <p className="home-hero-card__text">
-                Chọn sự cố thường gặp để yêu cầu hỗ trợ:
-              </p>
-
-              <div className="home-quick-tags">
-                <span className="home-quick-tag">Chập cháy điện</span>
-                <span className="home-quick-tag">Bục vỡ ống nước</span>
-                <span className="home-quick-tag">Tắc bồn cầu & cống</span>
-                <span className="home-quick-tag">Sửa máy bơm nước</span>
-                <span className="home-quick-tag">Thay aptomat & ổ cắm</span>
-                <span className="home-quick-tag">Sửa bình nóng lạnh</span>
-              </div>
-
-              <div className="home-hero-card__footer">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--block"
-                  onClick={handleBookingClick}
-                >
-                  Gửi yêu cầu ngay
-                </button>
-              </div>
-            </div>
+          <div className="home-hero__media">
+            {heroImageFailed ? (
+              <span className="home-hero__media-fallback">
+                <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
+              </span>
+            ) : (
+              <img
+                src={HERO_IMAGE}
+                alt="Thợ điện kiểm tra ổ cắm và bảng điện trong nhà"
+                decoding="async"
+                onError={() => setHeroImageFailed(true)}
+              />
+            )}
           </div>
         </div>
       </section>
 
-      {/* ===== Services Section ===== */}
+      {/* ===== Dịch vụ phổ biến ===== */}
       <section id="services" className="home-section">
         <div id="services-featured" className="home-container">
           <div className="home-section__header">
-            <h2 className="home-section__title">Dịch Vụ Sửa Chữa Nổi Bật</h2>
-            <p className="home-section__desc">
-              Kỹ thuật viên lành nghề có mặt sau 15–30 phút. Báo giá công khai trước khi làm, bảo hành dài hạn.
-            </p>
-          </div>
-
-          <HomeServiceSection
-            title="Dịch Vụ Bán Chạy Nhất"
-            desc="Được nhiều khách hàng lựa chọn và đặt lịch."
-            services={home.bestSellers}
-            onBook={openBooking}
-          />
-          <HomeServiceSection
-            title="Dịch Vụ Mới Nhất"
-            desc="Những dịch vụ vừa được cập nhật."
-            services={home.newest}
-            onBook={openBooking}
-          />
-          <HomeServiceSection
-            title="Dịch Vụ Xem Nhiều Nhất"
-            desc="Được khách hàng quan tâm nhiều nhất."
-            services={home.mostViewed}
-            onBook={openBooking}
-          />
-          <HomeServiceSection
-            title="Gợi Ý Cho Bạn"
-            desc="Dựa trên sở thích và lịch sử đặt dịch vụ."
-            services={home.recommended}
-            onBook={openBooking}
-          />
-
-          <div style={{ textAlign: 'center' }}>
-            <Link to="/services" className="btn btn--outline btn--lg">
-              Xem tất cả dịch vụ sửa chữa →
+            <div className="home-section__heading">
+              <h2 className="home-section__title">Dịch vụ phổ biến</h2>
+            </div>
+            <Link to="/services" className="home-section__link">
+              Xem tất cả
+              <i className="fa-solid fa-arrow-right" aria-hidden="true" />
             </Link>
           </div>
+
+          <div className="home-services__tabs" aria-label="Lọc dịch vụ theo nhóm">
+            {CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={activeCategory === tab.key}
+                className={`home-tab home-tab--${tab.key} ${activeCategory === tab.key ? 'home-tab--active' : ''}`}
+                onClick={() => setActiveCategory(tab.key)}
+              >
+                {tab.icon && <i className={`fa-solid ${tab.icon}`} aria-hidden="true" />}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {visibleServices.length > 0 ? (
+            <div className="home-services__grid">
+              {visibleServices.map((service) => (
+                <HomeServiceCard key={service.id} service={service} onBook={openBooking} />
+              ))}
+            </div>
+          ) : (
+            <div className="home-services__empty">
+              <i className="fa-solid fa-wrench" aria-hidden="true" />
+              <p>Chưa có dịch vụ trong nhóm này.</p>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ===== Process Section ===== */}
+      {/* ===== Quy trình ===== */}
       <section id="process" className="home-section home-section--gray">
         <div className="home-container">
           <div className="home-section__header">
-            <h2 className="home-section__title">Quy Trình Làm Việc</h2>
-            <p className="home-section__desc">
-              4 bước đơn giản từ tiếp nhận đến bảo hành.
-            </p>
+            <div className="home-section__heading">
+              <h2 className="home-section__title">Quy trình 4 bước</h2>
+            </div>
           </div>
 
           <div className="home-process-grid">
-            <div className="process-step">
-              <div className="process-step__number">01</div>
-              <h3 className="process-step__title">Gửi Yêu Cầu</h3>
-              <p className="process-step__desc">
-                Chọn dịch vụ và điền thông tin sự cố, địa chỉ cần sửa chữa.
-              </p>
-            </div>
-
-            <div className="process-step">
-              <div className="process-step__number">02</div>
-              <h3 className="process-step__title">Tiếp Nhận Đơn</h3>
-              <p className="process-step__desc">
-                Kỹ thuật viên gọi xác nhận và có mặt sau 15–30 phút.
-              </p>
-            </div>
-
-            <div className="process-step">
-              <div className="process-step__number">03</div>
-              <h3 className="process-step__title">Khảo Sát & Báo Giá</h3>
-              <p className="process-step__desc">
-                Kiểm tra thực tế và báo giá chi tiết, khách đồng ý mới làm.
-              </p>
-            </div>
-
-            <div className="process-step">
-              <div className="process-step__number">04</div>
-              <h3 className="process-step__title">Nghiệm Thu & Bảo Hành</h3>
-              <p className="process-step__desc">
-                Vận hành thử thiết bị, dọn dẹp sạch sẽ và kích hoạt bảo hành.
-              </p>
-            </div>
+            {PROCESS_STEPS.map((step) => (
+              <div key={step.number} className="process-step">
+                <div className="process-step__top">
+                  <span className="process-step__number">{step.number}</span>
+                  <span className="process-step__icon">
+                    <i className={`fa-solid ${step.icon}`} aria-hidden="true" />
+                  </span>
+                </div>
+                <h3 className="process-step__title">{step.title}</h3>
+                <p className="process-step__desc">{step.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ===== Pricing Section ===== */}
+      {/* ===== Bảng giá tham khảo ===== */}
       <section id="pricing" className="home-section">
         <div className="home-container">
           <div className="home-section__header">
-            <h2 className="home-section__title">Bảng Giá Tham Khảo</h2>
-            <p className="home-section__desc">
-              Báo đúng giá theo hạng mục thực tế, kiểm tra kỹ lưỡng trước khi bắt đầu.
-            </p>
+            <div className="home-section__heading">
+              <h2 className="home-section__title">Bảng giá tham khảo</h2>
+            </div>
           </div>
 
           <div className="pricing-table-card">
@@ -290,162 +304,38 @@ export default function Home() {
               <table className="pricing-table">
                 <thead>
                   <tr>
-                    <th>Hạng mục dịch vụ</th>
-                    <th>Đơn vị tính</th>
-                    <th>Giá tham khảo</th>
-                    <th>Bảo hành</th>
+                    <th>Hạng mục</th>
+                    <th>Giá</th>
+                    <th>Thời gian</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td><strong>Kiểm tra & khảo sát sự cố điện/nước</strong></td>
-                    <td>Lần</td>
-                    <td><span className="price-tag">50.000đ - 100.000đ</span> (Miễn phí nếu sửa)</td>
-                    <td>—</td>
-                  </tr>
-                  <tr>
-                    <td>Khắc phục sự cố chập điện, mất điện cục bộ</td>
-                    <td>Điểm / Lần</td>
-                    <td><span className="price-tag">từ 200.000đ</span></td>
-                    <td>3 - 6 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Thay lắp aptomat, cầu dao tự động (chống giật)</td>
-                    <td>Cái</td>
-                    <td><span className="price-tag">80.000đ - 150.000đ</span></td>
-                    <td>6 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Lắp đặt bóng đèn, công tắc, ổ cắm</td>
-                    <td>Điểm</td>
-                    <td><span className="price-tag">60.000đ - 120.000đ</span></td>
-                    <td>6 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Lắp đặt quạt trần, quạt hút thông gió</td>
-                    <td>Chiếc</td>
-                    <td><span className="price-tag">150.000đ - 250.000đ</span></td>
-                    <td>6 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Xử lý rò rỉ nước, bục vỡ đường ống lộ/ngầm</td>
-                    <td>Điểm</td>
-                    <td><span className="price-tag">từ 150.000đ</span></td>
-                    <td>6 - 12 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Thông tắc bồn cầu, chậu rửa bát, thoát sàn</td>
-                    <td>Lần</td>
-                    <td><span className="price-tag">250.000đ - 450.000đ</span></td>
-                    <td>1 - 3 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Lắp đặt hoặc sửa chữa máy bơm nước</td>
-                    <td>Máy</td>
-                    <td><span className="price-tag">200.000đ - 350.000đ</span></td>
-                    <td>3 - 6 tháng</td>
-                  </tr>
-                  <tr>
-                    <td>Lắp đặt bình nước nóng lạnh gia đình</td>
-                    <td>Bộ</td>
-                    <td><span className="price-tag">200.000đ - 300.000đ</span></td>
-                    <td>6 tháng</td>
-                  </tr>
+                  {PRICING_ROWS.map((row) => (
+                    <tr key={row.item}>
+                      <td>{row.item}</td>
+                      <td>
+                        <span className="price-tag">{row.price}</span>
+                      </td>
+                      <td>{row.time}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-            <div className="pricing-note">
-              * Giá trên là tiền công tham khảo, chưa bao gồm vật tư thay thế mới.
-            </div>
+            <p className="pricing-note">Giá tham khảo, thợ báo giá trước khi sửa.</p>
           </div>
         </div>
       </section>
 
-      {/* ===== Why Choose Us ===== */}
-      <section id="why-us" className="home-section home-section--gray">
-        <div className="home-container">
-          <div className="home-section__header">
-            <h2 className="home-section__title">Cam Kết Dịch Vụ</h2>
-            <p className="home-section__desc">
-              Tiêu chuẩn phục vụ chuyên nghiệp, an tâm cho mọi gia đình.
-            </p>
-          </div>
-
-          <div className="why-grid">
-            <div className="why-card">
-              <div className="why-card__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-              </div>
-              <h3 className="why-card__title">Có Mặt Nhanh</h3>
-              <p className="why-card__desc">
-                Thợ có mặt sau 15–30 phút kể từ khi xác nhận đơn.
-              </p>
-            </div>
-
-            <div className="why-card">
-              <div className="why-card__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                </svg>
-              </div>
-              <h3 className="why-card__title">Thợ Lành Nghề</h3>
-              <p className="why-card__desc">
-                Kỹ thuật viên giàu kinh nghiệm, lịch sự và trung thực.
-              </p>
-            </div>
-
-            <div className="why-card">
-              <div className="why-card__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="12" y1="1" x2="12" y2="23" />
-                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                </svg>
-              </div>
-              <h3 className="why-card__title">Báo Giá Trước</h3>
-              <p className="why-card__desc">
-                Khảo sát và báo giá công khai trước khi sửa chữa.
-              </p>
-            </div>
-
-            <div className="why-card">
-              <div className="why-card__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <h3 className="why-card__title">Bảo Hành Chu Đáo</h3>
-              <p className="why-card__desc">
-                Cam kết bảo hành từ 3 đến 12 tháng tùy hạng mục.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== Call To Action Box ===== */}
-      <section className="home-cta-section">
+      {/* ===== CTA cuối ===== */}
+      <section className="home-cta">
         <div className="home-container">
           <div className="home-cta-box">
-            <h2 className="home-cta-box__title">
-              Cần Thợ Sửa Chữa Điện Nước?
-            </h2>
-            <p className="home-cta-box__desc">
-              Đặt lịch trực tuyến hoặc liên hệ hotline để được hỗ trợ nhanh chóng.
-            </p>
+            <h2 className="home-cta-box__title">Cần thợ ngay hôm nay?</h2>
             <div className="home-cta-box__actions">
-              <button
-                type="button"
-                className="btn btn--primary btn--lg"
-                onClick={handleBookingClick}
-              >
-                Đặt thợ ngay
+              <button type="button" className="btn btn--primary" onClick={handleBookingClick}>
+                Đặt lịch
               </button>
-              <a href="tel:19006868" className="btn btn--outline btn--lg">
-                Hotline: 1900 6868
-              </a>
             </div>
           </div>
         </div>

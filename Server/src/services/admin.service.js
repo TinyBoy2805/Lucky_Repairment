@@ -1,10 +1,21 @@
 import { db } from '../config/firebase.js'
 
 const ROLES = ['customer', 'repairman', 'admin']
-const REQUEST_STATUSES = ['pending', 'assigned', 'in_progress', 'done']
+const REQUEST_STATUSES = ['pending', 'assigned', 'in_progress', 'quoted', 'done']
 const REPORT_STATUSES = ['open', 'resolved', 'rejected']
 const PAYMENT_STATUSES = ['pending', 'confirmed', 'failed']
-const ORDER_STATUSES = ['pending', 'payment_verified', 'confirmed', 'delivering', 'completed', 'cancelled']
+const ORDER_STATUSES = [
+  'pending',
+  'payment_verified',
+  'confirmed',
+  'on_the_way',
+  'arrived',
+  'quoted',
+  'accepted',
+  'delivering',
+  'completed',
+  'cancelled',
+]
 
 const DAY = 24 * 60 * 60 * 1000
 

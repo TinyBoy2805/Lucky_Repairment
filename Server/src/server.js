@@ -16,6 +16,9 @@ try {
         ? `     Admin:   ${env.adminEmails.join(', ')}`
         : '     ⚠️  ADMIN_EMAILS đang trống — chưa có ai được quyền admin. Điền vào file .env',
     )
+    if (process.env.MOMO_DEMO_MODE === 'true' && process.env.NODE_ENV !== 'production') {
+      console.log('     ⚠️  MOMO_DEMO_MODE=true — thanh toán MoMo tự cộng ví ngay (chỉ để demo)')
+    }
     console.log('')
   })
 } catch (error) {

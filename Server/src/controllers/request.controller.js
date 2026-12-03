@@ -1,6 +1,8 @@
 import { asyncHandler } from '../middlewares/error.middleware.js'
 import {
+  confirmRequestCodPayment,
   createRequest,
+  createRequestQuote,
   getRequest,
   listRequests,
   updateRequest,
@@ -34,4 +36,16 @@ export const update = asyncHandler(async (req, res) => {
     status,
   })
   res.json({ request })
+})
+
+/** POST /api/requests/:id/quote — thợ tạo báo giá điện tử (online hoặc cod). */
+export const createQuote = asyncHandler(async (req, res) => {
+  const request = await createRequestQuote(req.params.id, req.profile, req.body ?? {})
+  res.status(201).json({ request })
+})
+
+/** POST /api/requests/:id/cod-pay — xác nhận đã thanh toán tiền mặt (COD). */
+export const codPay = asyncHandler(async (req, res) => {
+  const result = await confirmRequestCodPayment(req.params.id, req.profile)
+  res.json(result)
 })

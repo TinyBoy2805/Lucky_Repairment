@@ -127,7 +127,7 @@ export default function AdminCategories() {
     <div className="page">
       <header className="page__header">
         <h1>Danh mục</h1>
-        <p>Quản lý các nhóm dịch vụ sửa chữa hiển thị cho khách hàng.</p>
+        <p>Nhóm dịch vụ sửa chữa hiển thị cho khách hàng.</p>
       </header>
 
       {shownError && (
@@ -145,6 +145,10 @@ export default function AdminCategories() {
       <div className="admin-cols">
         <section className="card">
           <h2 className="card__title">
+            <i
+              className={`fa-solid ${editingId ? 'fa-pen' : 'fa-plus'}`}
+              aria-hidden="true"
+            />
             {editingId ? 'Sửa danh mục' : 'Thêm danh mục'}
           </h2>
 
@@ -217,7 +221,11 @@ export default function AdminCategories() {
           <div className="toolbar">
             <h2 className="card__title">Danh sách ({data?.total ?? 0})</h2>
             <span className="toolbar__spacer" />
+            <label className="sr-only" htmlFor="cat-search">
+              Tìm danh mục
+            </label>
             <input
+              id="cat-search"
               className="admin-input"
               type="search"
               placeholder="Tìm danh mục…"
@@ -227,7 +235,11 @@ export default function AdminCategories() {
                 setPage(1)
               }}
             />
+            <label className="sr-only" htmlFor="cat-filter">
+              Lọc trạng thái
+            </label>
             <select
+              id="cat-filter"
               className="admin-select"
               value={active}
               onChange={(event) => {
@@ -274,27 +286,40 @@ export default function AdminCategories() {
                     </span>
                     <span className="admin-actions">
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label={category.active ? 'Ẩn danh mục' : 'Hiện danh mục'}
                         onClick={() => toggleActive(category)}
                         disabled={busyId === category.id}
                       >
-                        {category.active ? 'Ẩn' : 'Hiện'}
+                        <i
+                          className={`fa-solid ${
+                            category.active ? 'fa-eye-slash' : 'fa-eye'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="admin-action__label">
+                          {category.active ? 'Ẩn' : 'Hiện'}
+                        </span>
                       </button>
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Sửa danh mục"
                         onClick={() => startEdit(category)}
                       >
-                        Sửa
+                        <i className="fa-solid fa-pen" aria-hidden="true" />
+                        <span className="admin-action__label">Sửa</span>
                       </button>
                       <button
-                        className="btn btn--outline btn--sm"
+                        className="btn btn--outline btn--sm admin-action"
                         type="button"
+                        aria-label="Xoá danh mục"
                         onClick={() => remove(category)}
                         disabled={busyId === category.id}
                       >
-                        Xoá
+                        <i className="fa-solid fa-trash" aria-hidden="true" />
+                        <span className="admin-action__label">Xoá</span>
                       </button>
                     </span>
                   </div>

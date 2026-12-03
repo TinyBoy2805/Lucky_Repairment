@@ -56,6 +56,11 @@ export async function ensureProfile(decoded, options = {}) {
     role,
     createdAt: existing?.createdAt ?? now,
     updatedAt: existing?.updatedAt ?? now,
+    // Giữ nguyên cấu hình 2FA khi profile được tạo lại.
+    twoFactorEnabled: Boolean(existing?.twoFactorEnabled),
+    twoFactorEnabledAt: existing?.twoFactorEnabledAt ?? null,
+    twoFactorVerifiedAt: existing?.twoFactorVerifiedAt ?? null,
+    twoFactorVerifiedAuthTime: existing?.twoFactorVerifiedAuthTime ?? null,
   }
 
   const changed =

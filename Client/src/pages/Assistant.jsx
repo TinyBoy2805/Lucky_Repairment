@@ -18,25 +18,21 @@ export default function Assistant() {
     <div className="assistant-page">
       <div className="home-container">
         <header className="assistant-page__header">
-          <span className="assistant-page__badge">GraphRAG · Cloudflare</span>
-          <h1>Trợ lý sửa chữa Lucky Repairment</h1>
-          <p>
-            Hỏi nhanh về dịch vụ, giá tham khảo, bảo hành, hủy đơn và thanh toán.
-            Câu trả lời có kèm nguồn tham khảo.
-          </p>
+          <h1>Trợ lý sửa chữa</h1>
+          <p>Hỏi nhanh về giá, bảo hành, đơn hàng và thanh toán.</p>
         </header>
 
         <AssistantChat
           key={storageKey}
           storageKey={storageKey}
           title="Bạn cần hỗ trợ gì?"
-          description="Trợ lý chỉ tư vấn thông tin, không thay đổi đơn hàng của bạn."
           suggestions={SUGGESTIONS}
           onAsk={(question) => assistantApi.chat({ question })}
         />
 
         <p className="assistant-page__note">
-          Thông tin giá chỉ mang tính tham khảo. Thợ sẽ khảo sát và báo giá trước khi sửa.
+          <i className="fa-solid fa-circle-info" aria-hidden="true" />
+          Giá chỉ mang tính tham khảo, thợ báo giá trước khi sửa.
         </p>
       </div>
     </div>

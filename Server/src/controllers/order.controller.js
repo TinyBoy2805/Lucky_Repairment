@@ -5,6 +5,9 @@ import {
   listOrders,
   updateOrderStatus,
   cancelOrder,
+  createOrderQuote,
+  respondOrderQuote,
+  confirmOrderCodPayment,
 } from '../services/order.service.js'
 
 /** POST /api/orders — Đặt hàng mới */
@@ -38,30 +41,38 @@ export const cancel = asyncHandler(async (req, res) => {
   res.json(result)
 })
 
-/** POST /api/orders/:id/pay — Xác thực/thanh toán đơn hàng */
+/** POST /api/orders/:id/quote — Thợ gửi báo giá điện tử sau khi kiểm tra */
+export const createQuote = asyncHandler(async (req, res) => {
+  const order = await createOrderQuote(req.params.id, req.profile, req.body ?? {})
+  res.status(201).json({ order })
+})
+
+/** POST /api/orders/:id/quote/respond — Khách đồng ý/từ chối báo giá */
+export const respondQuote = asyncHandler(async (req, res) => {
+  const result = await respondOrderQuote(req.params.id, req.profile, req.body ?? {})
+  res.json(result)
+})
+
+/** POST /api/orders/:id/cod-pay — Xác nhận đã thanh toán tiền mặt (COD) */
+export const codPay = asyncHandler(async (req, res) => {
+  const result = await confirmOrderCodPayment(req.params.id, req.profile)
+  res.json(result)
+})
+
+/** POST /api/orders/:id/pay — Xác nhận thanh toán COD (chỉ admin) */
 export const pay = asyncHandler(async (req, res) => {
-  const { paymentMethod } = req.body ?? {}
   const order = await getOrderForViewer(req.params.id, req.profile)
 
-  if (order.paymentMethod === 'cod') {
-    // COD: không cần external payment, chuyển sang payment_verified rồi confirmed
-    await updateOrderStatus(req.params.id, 'payment_verified', req.profile)
-    return res.json({
-      order: await getOrderForViewer(req.params.id, req.profile),
-      message: 'Đơn hàng đã được xác nhận thanh toán COD. Trạng thái: payment_verified.',
+  if (order.paymentMethod !== 'cod') {
+    return res.status(400).json({
+      error:
+        'Đơn thanh toán điện tử phải hoàn tất qua cổng thanh toán (MoMo/Stripe). Endpoint này chỉ dành cho COD.',
     })
   }
 
-  // MoMo/Stripe: tạo payment URL hoặc callback
-  // TODO: Implement actual MoMo/Stripe integration
-  // For now, mark as payment_verified and auto-confirm
-  await updateOrderStatus(req.params.id, 'payment_verified', req.profile)
-
-  // Tự động chuyển sang confirmed sau khi payment verified
-  // (Sẽ được thực hiện trong updateOrderStatus nếu paymentMethod không phải cod)
-
+  const updated = await updateOrderStatus(req.params.id, 'payment_verified', req.profile)
   res.json({
-    order: await getOrderForViewer(req.params.id, req.profile),
-    message: `Thanh toán qua ${paymentMethod} thành công. Đơn hàng đã được xác nhận.`,
+    order: updated,
+    message: 'Đơn hàng đã được xác nhận thanh toán COD. Trạng thái: payment_verified.',
   })
 })

@@ -6,6 +6,9 @@ import {
   store,
   update,
   cancel,
+  createQuote,
+  respondQuote,
+  codPay,
   pay,
 } from '../controllers/order.controller.js'
 
@@ -26,7 +29,16 @@ router.patch('/:id', requireAuth, requireRole('admin', 'repairman'), update)
 // Hủy đơn hàng
 router.patch('/:id/cancel', requireAuth, cancel)
 
-// Xác thực/thanh toán đơn hàng
-router.post('/:id/pay', requireAuth, pay)
+// Báo giá điện tử: thợ gửi báo giá sau khi kiểm tra
+router.post('/:id/quote', requireAuth, requireRole('repairman', 'admin'), createQuote)
+
+// Khách đồng ý / từ chối báo giá
+router.post('/:id/quote/respond', requireAuth, respondQuote)
+
+// Xác nhận thanh toán tiền mặt (COD)
+router.post('/:id/cod-pay', requireAuth, codPay)
+
+// Xác nhận thanh toán COD — chỉ admin
+router.post('/:id/pay', requireAuth, requireRole('admin'), pay)
 
 export default router
