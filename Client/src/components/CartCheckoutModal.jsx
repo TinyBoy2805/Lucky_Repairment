@@ -5,6 +5,7 @@ import { ordersApi, paymentsApi } from '../lib/orders.js'
 import { loyaltyApi } from '../lib/loyalty.js'
 import { computeDiscount, isValidPromoCode, normalizePromoCode } from '../lib/promo.js'
 import { fmtMoney } from '../lib/format.js'
+import { rememberDemoPayment } from '../lib/paymentDemo.js'
 
 const PAYMENT_METHOD_LABEL = {
   cod: 'Thanh toán khi nghiệm thu (COD)',
@@ -41,6 +42,7 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
   const [createdOrder, setCreatedOrder] = useState(null)
   const [submitError, setSubmitError] = useState('')
   const [paySession, setPaySession] = useState(null)
+  const [payStatus, setPayStatus] = useState('idle') // 'idle' | 'pending' | 'confirmed' | 'failed'
   const [payBusy, setPayBusy] = useState(false)
   const [payError, setPayError] = useState('')
 
@@ -52,6 +54,7 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
     setCreatedOrder(null)
     setSubmitError('')
     setPaySession(null)
+    setPayStatus('idle')
     setPayError('')
     onClose()
   }
@@ -122,6 +125,39 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
 
+  // Tự động kiểm tra trạng thái thanh toán MoMo khi đang mở QR / cổng thanh toán
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !paySession?.paymentId ||
+      paySession.kind === 'stripe' ||
+      paySession.simulated ||
+      payStatus !== 'pending'
+    ) {
+      return undefined
+    }
+
+    const timer = window.setInterval(() => {
+      paymentsApi
+        .checkMoMoStatus(paySession.paymentId)
+        .then((res) => {
+          const nextStatus = res?.payment?.status
+          if (nextStatus === 'confirmed' || nextStatus === 'completed') {
+            setPayStatus('confirmed')
+          } else if (nextStatus === 'failed') {
+            setPayStatus('failed')
+            setPayError(
+              res?.payment?.gatewayMessage ||
+                'Giao dịch MoMo thất bại hoặc đã hết hạn. Vui lòng tạo mã mới.',
+            )
+          }
+        })
+        .catch(() => {})
+    }, 3000)
+
+    return () => window.clearInterval(timer)
+  }, [isOpen, paySession, payStatus])
+
   if (!isOpen) return null
 
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -191,16 +227,35 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
     try {
       const amount = createdOrder.finalAmount ?? createdOrder.totalAmount
       if (createdOrder.paymentMethod === 'stripe') {
-        const { sessionUrl } = await paymentsApi.createStripe(createdOrder.id, amount)
-        setPaySession({ kind: 'stripe', url: sessionUrl })
+        const { sessionUrl, paymentId, simulated } = await paymentsApi.createStripe(
+          createdOrder.id,
+          amount,
+        )
+        setPaySession({ kind: 'stripe', url: sessionUrl, paymentId, simulated })
+        setPayStatus(simulated ? 'confirmed' : 'pending')
         if (sessionUrl) window.open(sessionUrl, '_blank', 'noopener')
       } else {
-        const { momoUrl } = await paymentsApi.createMoMo(
+        const res = await paymentsApi.createMoMo(
           createdOrder.id,
           amount,
           `Đơn hàng #${createdOrder.id}`,
         )
-        setPaySession({ kind: createdOrder.paymentMethod, url: momoUrl })
+        const url = res?.payUrl || res?.momoUrl || ''
+        if (!url) {
+          throw new Error('Không nhận được liên kết thanh toán MoMo.')
+        }
+        setPaySession({
+          kind: createdOrder.paymentMethod,
+          url,
+          qrCodeUrl: res?.qrCodeUrl || '',
+          deeplink: res?.deeplink || '',
+          paymentId: res?.paymentId || '',
+          simulated: false,
+        })
+        setPayStatus('pending')
+        // Chuyển thẳng trình duyệt sang trang thanh toán của MoMo.
+        rememberDemoPayment(res)
+        window.location.href = url
       }
     } catch (err) {
       setPayError(err.message || 'Không tạo được phiên thanh toán. Vui lòng thử lại.')
@@ -291,31 +346,59 @@ export default function CartCheckoutModal({ isOpen, items, user, onClose, onOrde
                   </div>
                 )}
 
-                {!paySession && (
+                {(!paySession || payStatus === 'failed') && (
                   <button
                     type="button"
-                    className="btn btn--primary"
+                    className={
+                      createdOrder.paymentMethod === 'stripe'
+                        ? 'btn btn--primary'
+                        : 'btn btn--momo'
+                    }
                     onClick={startElectronicPayment}
                     disabled={payBusy}
                   >
-                    {payBusy ? 'Đang tạo mã...' : 'Tạo mã thanh toán'}
+                    {payBusy
+                      ? 'Đang tạo mã...'
+                      : payStatus === 'failed'
+                        ? 'Tạo lại mã thanh toán'
+                        : createdOrder.paymentMethod === 'stripe'
+                          ? 'Tạo mã thanh toán'
+                          : 'Thanh toán qua MoMo'}
                   </button>
                 )}
 
-                {paySession && paySession.kind !== 'stripe' && paySession.url && (
-                  <div className="checkout__qr">
-                    <img
-                      className="checkout__qr-img"
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(paySession.url)}`}
-                      alt="Mã QR thanh toán"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <p className="checkout__pay-note">
-                      Quét mã bằng ứng dụng {createdOrder.paymentMethod === 'zalopay' ? 'ZaloPay' : 'MoMo'}.
-                    </p>
+                {paySession && paySession.kind !== 'stripe' && payStatus === 'confirmed' && (
+                  <div className="alert alert--success" role="status">
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                    <span>Đã xác nhận thanh toán MoMo thành công!</span>
                   </div>
                 )}
+
+                {paySession &&
+                  paySession.kind !== 'stripe' &&
+                  paySession.url &&
+                  payStatus === 'pending' && (
+                    <div className="checkout__qr">
+                      <img
+                        className="checkout__qr-img"
+                        src={
+                          paySession.qrCodeUrl ||
+                          `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(paySession.url)}`
+                        }
+                        alt="Mã QR thanh toán"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <p className="checkout__pay-note">
+                        Quét mã bằng ứng dụng{' '}
+                        {createdOrder.paymentMethod === 'zalopay' ? 'ZaloPay' : 'MoMo'} hoặc
+                        mở cổng thanh toán bên dưới.
+                      </p>
+                      <a href={paySession.url} className="btn btn--momo">
+                        Mở cổng thanh toán MoMo
+                      </a>
+                    </div>
+                  )}
 
                 {paySession && paySession.kind === 'stripe' && (
                   <div className="checkout__qr">

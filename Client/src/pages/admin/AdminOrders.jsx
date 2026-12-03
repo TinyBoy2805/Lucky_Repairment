@@ -13,8 +13,9 @@ const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
   { value: 'pending', label: 'Chờ tiếp nhận' },
   { value: 'assigned', label: 'Đã nhận việc' },
-  { value: 'in_progress', label: 'Đang sửa' },
-  { value: 'done', label: 'Hoàn thành' },
+  { value: 'in_progress', label: 'Đang kiểm tra / sửa' },
+  { value: 'quoted', label: 'Đã gửi báo giá' },
+  { value: 'done', label: 'Đã hoàn thành' },
 ]
 
 const CATEGORY_OPTIONS = [
@@ -45,8 +46,9 @@ const SORT_OPTIONS = [
 const STEPS = [
   { value: 'pending', label: 'Chờ tiếp nhận' },
   { value: 'assigned', label: 'Đã nhận việc' },
-  { value: 'in_progress', label: 'Đang sửa' },
-  { value: 'done', label: 'Hoàn thành' },
+  { value: 'in_progress', label: 'Đang kiểm tra / sửa' },
+  { value: 'quoted', label: 'Đã gửi báo giá' },
+  { value: 'done', label: 'Đã hoàn thành' },
 ]
 
 const PAGE_SIZE = 10

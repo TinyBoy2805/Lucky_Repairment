@@ -594,6 +594,31 @@
   font-weight: 700;
   color: $brand;
   font-variant-numeric: tabular-nums;
+
+  &.is-negative {
+    color: $danger;
+  }
+}
+
+// Form nạp tiền nhanh cho ví đang chọn
+.wallet-deposit {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: $gray-50;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+
+  &__row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+
+    .admin-input {
+      flex: 1;
+    }
+  }
 }
 
 // ===== Panel chi tiết =====

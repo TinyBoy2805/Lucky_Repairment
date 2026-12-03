@@ -26,95 +26,90 @@ import { AuthContext } from './auth-context.js'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [pendingTwoFactor, setPendingTwoFactor] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // Đồng bộ trạng thái với Firebase + lấy profile (chứa role) từ server
-  const syncProfile = useCallback(async (fbUser) => {
+  /**
+   * Gọi /api/auth/login bằng token hiện tại.
+   * - Server trả profile → đăng nhập xong.
+   * - Server trả requiresOtp → giữ phiên Firebase nhưng chưa coi là đã đăng nhập.
+   */
+  const finishAuth = useCallback(async (fbUser) => {
     const token = await fbUser.getIdToken()
-    const { user: profile } = await api.post('/api/auth/login', {}, token)
+    const data = await api.post('/api/auth/login', {}, token)
 
-    setUser({
+    if (data?.requiresOtp) {
+      const pending = {
+        purpose: data.purpose ?? 'login_2fa',
+        maskedEmail: data.maskedEmail ?? '',
+      }
+      setPendingTwoFactor(pending)
+      setUser(null)
+      return { requiresOtp: true, ...pending }
+    }
+
+    const profile = data.user
+    const next = {
       ...profile,
       uid: profile.uid ?? fbUser.uid,
       email: profile.email ?? fbUser.email,
       emailVerified: Boolean(fbUser.emailVerified),
-    })
+    }
+    setUser(next)
+    setPendingTwoFactor(null)
+    return next
   }, [])
 
+  // Đồng bộ trạng thái với Firebase + lấy profile (chứa role) từ server
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
         setUser(null)
+        setPendingTwoFactor(null)
         setLoading(false)
         return
       }
 
-      syncProfile(fbUser)
+      finishAuth(fbUser)
         .catch((error) => {
           // Không lấy được role (server chết, token lỗi...) → coi như chưa đăng nhập
           console.error('[auth] Không thể tải profile:', error)
           setUser(null)
+          setPendingTwoFactor(null)
         })
         .finally(() => setLoading(false))
     })
 
     return unsubscribe
-  }, [syncProfile])
+  }, [finishAuth])
 
-  const login = useCallback(async (email, password, remember = true) => {
-    await setPersistence(
-      auth,
-      remember ? browserLocalPersistence : browserSessionPersistence,
-    )
+  const login = useCallback(
+    async (email, password, remember = true) => {
+      await setPersistence(
+        auth,
+        remember ? browserLocalPersistence : browserSessionPersistence,
+      )
 
-    const credential = await signInWithEmailAndPassword(auth, email, password)
-    const token = await credential.user.getIdToken()
-    const { user: profile } = await api.post('/api/auth/login', {}, token)
-
-    const next = {
-      ...profile,
-      uid: profile.uid ?? credential.user.uid,
-      email: profile.email ?? credential.user.email,
-      emailVerified: Boolean(credential.user.emailVerified),
-    }
-    setUser(next)
-    return next
-  }, [])
+      const credential = await signInWithEmailAndPassword(auth, email, password)
+      return finishAuth(credential.user)
+    },
+    [finishAuth],
+  )
 
   const loginWithGoogle = useCallback(async () => {
     const provider = new GoogleAuthProvider()
 
     // Popup yêu cầu thao tác trực tiếp từ người dùng nên gọi trong handler click
     const credential = await signInWithPopup(auth, provider)
-    const token = await credential.user.getIdToken()
-    const { user: profile } = await api.post('/api/auth/login', {}, token)
-
-    const next = {
-      ...profile,
-      uid: profile.uid ?? credential.user.uid,
-      email: profile.email ?? credential.user.email,
-      emailVerified: Boolean(credential.user.emailVerified),
-    }
-    setUser(next)
-    return next
-  }, [])
+    return finishAuth(credential.user)
+  }, [finishAuth])
 
   const loginWithFacebook = useCallback(async () => {
     const provider = new FacebookAuthProvider()
 
     const credential = await signInWithPopup(auth, provider)
-    const token = await credential.user.getIdToken()
-    const { user: profile } = await api.post('/api/auth/login', {}, token)
-
-    const next = {
-      ...profile,
-      uid: profile.uid ?? credential.user.uid,
-      email: profile.email ?? credential.user.email,
-      emailVerified: Boolean(credential.user.emailVerified),
-    }
-    setUser(next)
-    return next
-  }, [])
+    return finishAuth(credential.user)
+  }, [finishAuth])
 
   const register = useCallback(
     async ({ fullName, email, phone, password, role }) => {
@@ -152,10 +147,69 @@ export function AuthProvider({ children }) {
         verificationEmailSent: emailSent,
       }
       setUser(next)
+      setPendingTwoFactor(null)
       return next
     },
     [],
   )
+
+  /** Gửi mã OTP đăng nhập 2FA. */
+  const requestLoginOtp = useCallback(async () => {
+    const fbUser = auth.currentUser
+    if (!fbUser) {
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    }
+
+    const token = await fbUser.getIdToken()
+    const data = await api.post('/api/auth/2fa/resend', {}, token)
+
+    setPendingTwoFactor((prev) => ({
+      purpose: 'login_2fa',
+      maskedEmail: data.maskedEmail ?? prev?.maskedEmail ?? '',
+      challengeId: data.challengeId,
+      expiresAt: data.expiresAt,
+      resendAfter: data.resendAfter,
+      devCode: data.devCode,
+    }))
+
+    return data
+  }, [])
+
+  /** Xác thực mã OTP đăng nhập, hoàn tất phiên. */
+  const verifyLoginOtp = useCallback(async (challengeId, code) => {
+    const fbUser = auth.currentUser
+    if (!fbUser) {
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    }
+
+    const token = await fbUser.getIdToken()
+    const { user: profile } = await api.post(
+      '/api/auth/2fa/verify',
+      { challengeId, code },
+      token,
+    )
+
+    const next = {
+      ...profile,
+      uid: profile.uid ?? fbUser.uid,
+      email: profile.email ?? fbUser.email,
+      emailVerified: Boolean(fbUser.emailVerified),
+    }
+    setUser(next)
+    setPendingTwoFactor(null)
+    return next
+  }, [])
+
+  /** Huỷ phiên đang chờ 2FA và đăng xuất Firebase. */
+  const cancelTwoFactor = useCallback(async () => {
+    setPendingTwoFactor(null)
+    setUser(null)
+    try {
+      await signOut(auth)
+    } catch (error) {
+      console.warn('[auth] Bỏ qua lỗi khi huỷ 2FA:', error)
+    }
+  }, [])
 
   /** Gửi lại email xác nhận cho tài khoản đang đăng nhập */
   const resendVerificationEmail = useCallback(async () => {
@@ -195,6 +249,7 @@ export function AuthProvider({ children }) {
 
     await signOut(auth)
     setUser(null)
+    setPendingTwoFactor(null)
   }, [])
 
   // Cập nhật cục bộ profile sau khi người dùng sửa thông tin
@@ -206,6 +261,7 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       loading,
+      pendingTwoFactor,
       login,
       loginWithGoogle,
       loginWithFacebook,
@@ -213,12 +269,16 @@ export function AuthProvider({ children }) {
       logout,
       resetPassword,
       updateUser,
+      requestLoginOtp,
+      verifyLoginOtp,
+      cancelTwoFactor,
       resendVerificationEmail,
       refreshEmailVerification,
     }),
     [
       user,
       loading,
+      pendingTwoFactor,
       login,
       loginWithGoogle,
       loginWithFacebook,
@@ -226,6 +286,9 @@ export function AuthProvider({ children }) {
       logout,
       resetPassword,
       updateUser,
+      requestLoginOtp,
+      verifyLoginOtp,
+      cancelTwoFactor,
       resendVerificationEmail,
       refreshEmailVerification,
     ],

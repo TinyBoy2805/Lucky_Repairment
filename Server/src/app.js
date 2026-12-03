@@ -3,6 +3,7 @@ import express from 'express'
 import { env } from './config/env.js'
 import { errorHandler, notFound } from './middlewares/error.middleware.js'
 import authRoutes from './routes/auth.routes.js'
+import otpRoutes from './routes/otp.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 import userRoutes from './routes/user.routes.js'
 import requestRoutes from './routes/request.routes.js'
@@ -12,6 +13,7 @@ import walletRoutes from './routes/wallet.routes.js'
 import loyaltyRoutes from './routes/loyalty.routes.js'
 import transactionRoutes from './routes/transaction.routes.js'
 import paymentRoutes from './routes/payment.routes.js'
+import momoRoutes from './routes/momo.routes.js'
 import chatRoutes from './routes/chat.routes.js'
 import scheduleRoutes from './routes/schedule.routes.js'
 import reportRoutes from './routes/report.routes.js'
@@ -27,7 +29,14 @@ import mlRoutes from './routes/ml.routes.js'
 export function createApp() {
   const app = express()
 
-  app.use(cors({ origin: env.clientUrls, credentials: false }))
+  // Dev: chấp nhận mọi origin (localhost, 127.0.0.1, IP LAN, tunnel...).
+  // Production: chỉ chấp nhận danh sách CLIENT_URL để tránh bị gọi chéo.
+  app.use(
+    cors({
+      origin: env.isProduction ? env.clientUrls : true,
+      credentials: false,
+    }),
+  )
   app.use(express.json())
 
   app.use((req, res, next) => {
@@ -40,6 +49,7 @@ export function createApp() {
   })
 
   app.use('/api/auth', authRoutes)
+  app.use('/api/otp', otpRoutes)
   app.use('/api/admin', adminRoutes)
   app.use('/api/users', userRoutes)
   app.use('/api/requests', requestRoutes)
@@ -52,6 +62,7 @@ export function createApp() {
   app.use('/api/loyalty', loyaltyRoutes)
   app.use('/api/transactions', transactionRoutes)
   app.use('/api/payments', paymentRoutes)
+  app.use('/api/momo', momoRoutes)
   app.use('/api/chats', chatRoutes)
   app.use('/api/schedules', scheduleRoutes)
   app.use('/api/reports', reportRoutes)

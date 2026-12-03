@@ -260,3 +260,98 @@
     color: $danger;
   }
 }
+
+// ===== OTP input (2FA / thao tác nhạy cảm) =====
+.otp-input {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+
+  &__label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $text;
+  }
+
+  &__field {
+    width: 100%;
+    padding: 12px 14px;
+    font-family: $font-mono;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    text-align: center;
+    color: $text;
+    background: $white;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    outline: none;
+    transition:
+      border-color $transition,
+      box-shadow $transition;
+
+    &::placeholder {
+      color: $text-light;
+      letter-spacing: 0.4em;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: $border-strong;
+    }
+
+    &:focus {
+      border-color: $brand;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+    }
+
+    &:disabled {
+      background: $gray-50;
+      color: $text-muted;
+      cursor: not-allowed;
+    }
+  }
+
+  &.is-error &__field {
+    border-color: $danger;
+
+    &:focus {
+      box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
+    }
+  }
+}
+
+.otp-block {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  text-align: left;
+  background: $brand-soft;
+  border: 1px solid $brand-border;
+  border-radius: $radius;
+
+  .btn {
+    justify-self: start;
+  }
+}
+
+// Nút trông như link (dùng cho "Huỷ" trong form)
+.form__link--button {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: $brand;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:disabled {
+    color: $text-light;
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+}

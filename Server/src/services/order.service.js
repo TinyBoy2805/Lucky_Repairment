@@ -1,6 +1,8 @@
 import { db } from '../config/firebase.js'
 import { badRequest, conflict, forbidden, notFound } from '../utils/http-error.js'
+import { normalizeQuoteItems, normalizeQuoteType } from '../utils/quote.js'
 import { findRepairService } from './repair-service.service.js'
+import { getWalletDebtState, settleOrderCompletion } from './wallet.service.js'
 import {
   awardPoints,
   MAX_REDEEM_PERCENT,
@@ -13,10 +15,28 @@ import {
 
 // Phí kiểm tra giữ lại khi hủy đơn sau khi thợ đã đến (VNĐ)
 export const INSPECTION_FEE = 60000
-// Các trạng thái trước khi thợ đến nhận việc → được hoàn 100%
-const BEFORE_TECHNICIAN_ARRIVES = ['pending', 'payment_verified', 'confirmed']
+// Các trạng thái trước khi thợ tới nơi → được hoàn 100%
+const BEFORE_TECHNICIAN_ARRIVES = ['pending', 'payment_verified', 'confirmed', 'on_the_way']
 
-export const ORDER_STATUSES = ['pending', 'payment_verified', 'confirmed', 'delivering', 'completed', 'cancelled']
+// Luồng mới: pending → on_the_way → arrived → quoted → accepted → completed
+// Các trạng thái cũ (payment_verified, confirmed, delivering) vẫn được giữ
+// để đơn đang xử lý dở không bị kẹt sau khi nâng cấp.
+export const ORDER_STATUSES = [
+  'pending',
+  'payment_verified',
+  'confirmed',
+  'on_the_way',
+  'arrived',
+  'quoted',
+  'accepted',
+  'delivering',
+  'completed',
+  'cancelled',
+]
+
+// Hình thức thanh toán khách được chọn khi đồng ý báo giá.
+export const QUOTE_PAYMENT_METHODS = ['cod', 'momo', 'zalopay', 'stripe']
+const ELECTRONIC_PAYMENT_METHODS = ['momo', 'zalopay', 'stripe']
 
 const ordersRef = () => db.ref('orders')
 const orderRef = (id) => ordersRef().child(id)
@@ -260,15 +280,22 @@ export async function getOrderForViewer(id, viewer) {
 }
 
 // Luồng trạng thái hợp lệ của đơn dịch vụ.
-// - pending → delivering: đơn COD được thợ nhận việc.
-// - payment_verified/confirmed → delivering: đơn đã thanh toán được thợ nhận việc.
-// - delivering → completed: chỉ khi thợ đã nhận việc.
+// - pending → on_the_way: thợ nhận việc và đang trên đường tới.
+// - on_the_way → arrived: thợ đã tới nơi, bắt đầu kiểm tra.
+// - arrived → quoted: thợ hoàn tất kiểm tra và gửi báo giá (qua createOrderQuote).
+// - quoted → accepted: khách đồng ý báo giá (qua respondOrderQuote).
+// - accepted → completed: thợ hoàn thành; quyết toán ví theo báo giá.
+// - delivering: trạng thái cũ, vẫn cho phép tới nơi/hoàn thành để tương thích.
 // Huỷ đơn phải đi qua cancelOrder() để tính hoàn tiền/hoàn điểm.
 export const ORDER_TRANSITIONS = {
-  pending: ['payment_verified', 'confirmed', 'delivering'],
-  payment_verified: ['confirmed', 'delivering'],
-  confirmed: ['delivering'],
-  delivering: ['completed'],
+  pending: ['payment_verified', 'confirmed', 'delivering', 'on_the_way'],
+  payment_verified: ['confirmed', 'delivering', 'on_the_way'],
+  confirmed: ['delivering', 'on_the_way'],
+  on_the_way: ['arrived'],
+  arrived: ['quoted'],
+  quoted: ['accepted', 'completed'],
+  accepted: ['completed'],
+  delivering: ['arrived', 'completed'],
   completed: [],
   cancelled: [],
 }
@@ -285,6 +312,10 @@ export async function updateOrderStatus(id, status, actor) {
   if (status === 'cancelled') {
     throw badRequest('Vui lòng dùng chức năng hủy đơn để tính hoàn tiền và hoàn điểm.')
   }
+  // Báo giá phải đi qua createOrderQuote / respondOrderQuote để lưu đúng dữ liệu.
+  if (['quoted', 'accepted'].includes(status)) {
+    throw badRequest('Vui lòng dùng chức năng báo giá để gửi hoặc xác nhận báo giá.')
+  }
 
   const existing = await getOrder(id)
 
@@ -297,25 +328,71 @@ export async function updateOrderStatus(id, status, actor) {
     throw conflict(`Không thể chuyển đơn từ "${existing.status}" sang "${status}".`)
   }
 
+  // Đơn đã có báo giá: bắt buộc hoàn tất thanh toán (Online hoặc COD) mới được hoàn thành.
+  if (
+    status === 'completed' &&
+    (existing.status === 'quoted' || existing.status === 'accepted') &&
+    (existing.quote || ELECTRONIC_PAYMENT_METHODS.includes(existing.paymentMethod) || existing.paymentMethod === 'online') &&
+    existing.paymentStatus !== 'paid'
+  ) {
+    throw conflict(
+      existing.paymentMethod === 'cod' || existing.quote?.type === 'cod'
+        ? 'Vui lòng hoàn tất thanh toán tiền mặt (COD) trước khi đánh dấu hoàn thành.'
+        : 'Khách chưa thanh toán online. Vui lòng chờ khách thanh toán trước khi hoàn thành.',
+    )
+  }
+
   if (actor?.role === 'repairman') {
-    // Thợ chỉ được nhận việc hoặc hoàn thành đơn mình phụ trách.
-    if (status === 'delivering') {
+    // Thợ nhận việc mới / xác nhận đã tới nơi / hoàn thành đơn mình phụ trách.
+    if (status === 'on_the_way' || status === 'delivering') {
       assertCanAccessOrder(existing, actor)
+
+      if (existing.repairmanUid && existing.repairmanUid !== actor.uid) {
+        throw forbidden('Đơn hàng đã có thợ khác phụ trách.')
+      }
+
+      // Nhận đơn MỚI (chưa có thợ) thì kiểm tra hạn mức nợ của ví.
+      if (!existing.repairmanUid) {
+        const debt = await getWalletDebtState(actor.uid)
+        if (debt.locked) {
+          throw conflict(
+            `Ví nợ của bạn đang là ${debt.debtBalance.toLocaleString('vi-VN')} ₫, ` +
+              `đã chạm hạn mức ${debt.debtLimit.toLocaleString('vi-VN')} ₫. ` +
+              'Vui lòng thanh toán ví nợ để nhận đơn mới.',
+          )
+        }
+      }
+    } else if (status === 'arrived') {
+      if (existing.repairmanUid !== actor.uid) {
+        throw forbidden('Chỉ thợ phụ trách đơn mới được xác nhận đã tới nơi.')
+      }
     } else if (status === 'completed') {
       if (existing.repairmanUid !== actor.uid) {
         throw forbidden('Chỉ thợ phụ trách đơn mới được đánh dấu hoàn thành.')
       }
     } else {
-      throw forbidden('Thợ chỉ được nhận việc (delivering) hoặc hoàn thành (completed) đơn hàng.')
+      throw forbidden(
+        'Thợ chỉ được nhận việc, xác nhận đã tới nơi, tạo báo giá hoặc hoàn thành đơn hàng.',
+      )
     }
   }
 
-  const patch = { status, updatedAt: Date.now() }
+  const now = Date.now()
+  const patch = { status, updatedAt: now }
 
-  // Khi chuyển sang delivering, gán repairmanUid
-  if (status === 'delivering' && actor?.role === 'repairman') {
+  // Khi thợ nhận việc, gán repairmanUid và mốc thời gian nhận đơn.
+  if (['on_the_way', 'delivering'].includes(status) && actor?.role === 'repairman') {
     patch.repairmanUid = actor.uid
     patch.repairmanName = actor.displayName || actor.email || 'Thợ kỹ thuật'
+    patch.technicianAcceptedAt = existing.technicianAcceptedAt ?? now
+  }
+
+  if (status === 'arrived') {
+    patch.arrivedAt = now
+  }
+
+  if (status === 'completed') {
+    patch.completedAt = now
   }
 
   await orderRef(id).update(patch)
@@ -329,13 +406,241 @@ export async function updateOrderStatus(id, status, actor) {
     }
   }
 
+  // Quyết toán ví thợ khi đơn hoàn thành (mỗi đơn chỉ 1 lần).
+  // - COD: trừ hoa hồng (ví có thể âm).
+  // - Online: cộng phần thực nhận.
+  let settlementPatch = null
+  if (status === 'completed' && !existing.walletSettledAt) {
+    try {
+      // Chỉ quyết toán cho thợ thực sự phụ trách đơn.
+      // Admin hoàn thành đơn chưa có thợ thì bỏ qua (không cộng/trừ ví admin).
+      const repairmanUid =
+        existing.repairmanUid ||
+        (actor?.role === 'repairman' ? actor.uid : null)
+
+      const settlement = await settleOrderCompletion({
+        orderId: id,
+        repairmanUid,
+        amount: existing.finalAmount ?? existing.totalAmount,
+        paymentMethod: existing.paymentMethod,
+      })
+
+      if (settlement) {
+        settlementPatch = {
+          walletSettledAt: Date.now(),
+          settlement: {
+            gross: settlement.gross,
+            commission: settlement.commission,
+            net: settlement.net,
+            commissionRate: settlement.commissionRate,
+            method: settlement.method,
+            incomeDelta: settlement.incomeDelta,
+            debtDelta: settlement.debtDelta,
+            incomeBalanceAfter: settlement.incomeBalanceAfter,
+            debtBalanceAfter: settlement.debtBalanceAfter,
+            balanceAfter: settlement.balanceAfter,
+          },
+        }
+        await orderRef(id).update(settlementPatch)
+      }
+    } catch (error) {
+      console.error('[wallet] Không quyết toán được đơn', id, ':', error.message)
+    }
+  }
+
+  return { ...existing, ...patch, ...(settlementPatch ?? {}) }
+}
+
+/**
+ * Thợ hoàn tất kiểm tra và gửi báo giá điện tử cho khách.
+ * - Chỉ thợ phụ trách (hoặc admin) được tạo.
+ * - Chọn loại báo giá: `online` (khách chuyển khoản -> cộng ví thu nhập) hoặc `cod` (tiền mặt -> cộng phí vào ví nợ khi hoàn thành).
+ * - Vẫn giữ giảm giá khuyến mãi và điểm đã dùng khi đặt đơn.
+ */
+export async function createOrderQuote(id, actor, input = {}) {
+  const existing = await getOrder(id)
+
+  const isAdmin = actor?.role === 'admin'
+  const isAssignedRepairman =
+    actor?.role === 'repairman' && existing.repairmanUid === actor.uid
+
+  if (!isAdmin && !isAssignedRepairman) {
+    throw forbidden('Chỉ thợ phụ trách đơn mới được tạo báo giá.')
+  }
+
+  // arrived: vừa kiểm tra xong; delivering: đơn cũ đang xử lý; quoted: sửa lại báo giá.
+  if (!['arrived', 'delivering', 'quoted'].includes(existing.status)) {
+    throw conflict('Chỉ có thể tạo báo giá sau khi thợ đã tới nơi và kiểm tra xong.')
+  }
+  if (existing.paymentStatus === 'paid') {
+    throw conflict('Đơn hàng đã được thanh toán, không thể chỉnh sửa báo giá.')
+  }
+
+  const rawType = input.type ?? input.paymentType ?? input.paymentMethod
+  const type = rawType ? normalizeQuoteType(rawType) : null
+
+  const items = normalizeQuoteItems(input.items)
+  const subtotal = items.reduce((sum, item) => sum + item.amount, 0)
+  if (subtotal <= 0) {
+    throw badRequest('Tổng báo giá phải lớn hơn 0 ₫.')
+  }
+
+  const discountAmount = Math.max(0, Math.round(Number(existing.discountAmount) || 0))
+  const pointsDiscount = Math.max(0, Math.round(Number(existing.pointsDiscount) || 0))
+  const total = Math.max(0, subtotal - discountAmount - pointsDiscount)
+  const now = Date.now()
+
+  const quote = {
+    type,
+    items,
+    subtotal,
+    discountAmount,
+    pointsDiscount,
+    total,
+    note: norm(input.note).slice(0, 500),
+    createdBy: actor?.uid ?? null,
+    createdAt: existing.quote?.createdAt ?? now,
+    updatedAt: now,
+    acceptedAt: null,
+    paymentMethod: type,
+  }
+
+  const patch = {
+    status: 'quoted',
+    quote,
+    quotedAmount: subtotal,
+    totalAmount: subtotal,
+    finalAmount: total,
+    ...(type ? { paymentMethod: type, paymentStatus: 'pending' } : {}),
+    updatedAt: now,
+  }
+
+  await orderRef(id).update(patch)
   return { ...existing, ...patch }
 }
 
 /**
+ * Xác nhận hoàn tất thanh toán tiền mặt (COD) cho đơn dịch vụ có báo giá.
+ * Sau khi xác nhận, nút Hoàn thành bên thợ sẽ được kích hoạt.
+ */
+export async function confirmOrderCodPayment(id, actor) {
+  const existing = await getOrder(id)
+
+  const isOwner = actor?.uid && existing.customerUid === actor.uid
+  const isAssigned = actor?.uid && existing.repairmanUid === actor.uid
+  const isAdmin = actor?.role === 'admin'
+  if (!isOwner && !isAssigned && !isAdmin) {
+    throw forbidden('Bạn không có quyền xác nhận thanh toán đơn hàng này.')
+  }
+
+  if (!['quoted', 'accepted'].includes(existing.status)) {
+    throw conflict('Đơn hàng chưa ở trạng thái chờ thanh toán báo giá.')
+  }
+
+  const isCod = existing.quote?.type === 'cod' || existing.paymentMethod === 'cod'
+  if (!isCod) {
+    throw conflict('Đơn hàng này thanh toán online, không thể xác nhận COD.')
+  }
+
+  if (existing.paymentStatus === 'paid') {
+    return { order: existing, alreadyPaid: true }
+  }
+
+  const amount = Math.round(Number(existing.finalAmount ?? existing.quote?.total ?? existing.totalAmount) || 0)
+  if (amount <= 0) {
+    throw badRequest('Số tiền thanh toán không hợp lệ.')
+  }
+
+  const now = Date.now()
+  const payRef = await db.ref('payments').push({
+    requestId: `order_${id}`,
+    orderId: id,
+    targetType: 'order',
+    customerUid: existing.customerUid,
+    repairmanUid: existing.repairmanUid ?? null,
+    amount,
+    method: 'cod',
+    note: `Thanh toán tiền mặt (COD) đơn #${id}`,
+    status: 'confirmed',
+    confirmedAt: now,
+    confirmedBy: actor?.uid ?? null,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  const patch = {
+    paymentMethod: 'cod',
+    paymentStatus: 'paid',
+    paymentId: payRef.key,
+    paidAt: now,
+    codConfirmedBy: actor?.uid ?? null,
+    updatedAt: now,
+  }
+
+  await orderRef(id).update(patch)
+  return { order: { ...existing, ...patch }, paymentId: payRef.key }
+}
+
+/**
+ * Khách phản hồi báo giá:
+ * - accept: đồng ý và chọn COD hoặc thanh toán online.
+ * - reject: từ chối → hủy đơn theo quy tắc hoàn tiền hiện có.
+ */
+export async function respondOrderQuote(id, actor, input = {}) {
+  const existing = await getOrder(id)
+
+  const isCustomer =
+    actor?.role === 'customer' && existing.customerUid === actor.uid
+  if (!isCustomer && actor?.role !== 'admin') {
+    throw forbidden('Chỉ khách hàng của đơn mới được phản hồi báo giá.')
+  }
+
+  if (existing.status !== 'quoted' || !existing.quote) {
+    throw conflict('Đơn hàng không ở trạng thái chờ xác nhận báo giá.')
+  }
+
+  const action = norm(input.action).toLowerCase()
+
+  if (action === 'reject') {
+    const result = await cancelOrder(id, actor)
+    return { order: await getOrder(id), ...result }
+  }
+
+  if (action !== 'accept') {
+    throw badRequest('Thao tác báo giá không hợp lệ (accept hoặc reject).')
+  }
+
+  let paymentMethod = norm(input.paymentMethod).toLowerCase()
+  if (paymentMethod === 'cash') paymentMethod = 'cod'
+  if (!QUOTE_PAYMENT_METHODS.includes(paymentMethod)) {
+    throw badRequest('Vui lòng chọn hình thức thanh toán: COD hoặc thanh toán online.')
+  }
+
+  const now = Date.now()
+  const quote = {
+    ...existing.quote,
+    acceptedAt: now,
+    paymentMethod,
+  }
+
+  const patch = {
+    status: 'accepted',
+    paymentMethod,
+    paymentStatus: paymentMethod === 'cod' ? 'cod_pending' : 'pending',
+    quote,
+    totalAmount: Number(existing.quote.subtotal) || existing.totalAmount,
+    finalAmount: Number(existing.quote.total) || existing.finalAmount,
+    updatedAt: now,
+  }
+
+  await orderRef(id).update(patch)
+  return { order: { ...existing, ...patch } }
+}
+
+/**
  * Hủy đơn hàng (Rule A):
- * - Trước khi thợ đến (pending / payment_verified / confirmed): hoàn 100%.
- * - Sau khi thợ đã đến (delivering): giữ phí kiểm tra, hoàn phần còn lại.
+ * - Trước khi thợ tới nơi (pending / payment_verified / confirmed / on_the_way): hoàn 100%.
+ * - Sau khi thợ đã tới (arrived / quoted / accepted / delivering): giữ phí kiểm tra, hoàn phần còn lại.
  * - completed: không thể hủy. cancelled: đã hủy rồi.
  */
 export async function cancelOrder(id, actor) {

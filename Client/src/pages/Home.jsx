@@ -9,9 +9,14 @@ const HERO_IMAGE =
 
 const CATEGORY_TABS = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'electric', label: 'Điện' },
-  { key: 'water', label: 'Nước' },
+  { key: 'electric', label: 'Điện', icon: 'fa-bolt' },
+  { key: 'water', label: 'Nước', icon: 'fa-faucet-drip' },
 ]
+
+const CATEGORY_ICON = {
+  electric: 'fa-bolt',
+  water: 'fa-faucet-drip',
+}
 
 const PROCESS_STEPS = [
   {
@@ -56,6 +61,7 @@ const PRICING_ROWS = [
 function HomeServiceCard({ service, onBook }) {
   const fallback = serviceFallbackImage(service.category)
   const [src, setSrc] = useState(serviceImage(service))
+  const catType = service.category === 'water' ? 'water' : service.category === 'electric' ? 'electric' : 'other'
 
   const handleError = () => {
     if (src !== fallback) setSrc(fallback)
@@ -63,7 +69,7 @@ function HomeServiceCard({ service, onBook }) {
   }
 
   return (
-    <article className="home-service-card">
+    <article className={`home-service-card home-service-card--${catType}`}>
       <div className="home-service-card__media">
         {src ? (
           <img
@@ -78,7 +84,8 @@ function HomeServiceCard({ service, onBook }) {
             <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" />
           </span>
         )}
-        <span className="home-service-card__cat">
+        <span className={`home-service-card__cat home-service-card__cat--${catType}`}>
+          <i className={`fa-solid ${CATEGORY_ICON[service.category] || 'fa-wrench'}`} aria-hidden="true" />
           {service.category === 'electric'
             ? 'Điện'
             : service.category === 'water'
@@ -161,7 +168,10 @@ export default function Home() {
               Có mặt trong 30 phút
             </span>
 
-            <h1 className="home-hero__title">Sửa điện nước tại nhà trong 30 phút</h1>
+            <h1 className="home-hero__title">
+              Sửa <span className="home-hero__electric">điện</span>{' '}
+              <span className="home-hero__water">nước</span> tại nhà trong 30 phút
+            </h1>
 
             <p className="home-hero__desc">
               Thợ có chứng chỉ, báo giá trước khi sửa và bảo hành tới 12 tháng.
@@ -230,9 +240,10 @@ export default function Home() {
                 key={tab.key}
                 type="button"
                 aria-pressed={activeCategory === tab.key}
-                className={`home-tab ${activeCategory === tab.key ? 'home-tab--active' : ''}`}
+                className={`home-tab home-tab--${tab.key} ${activeCategory === tab.key ? 'home-tab--active' : ''}`}
                 onClick={() => setActiveCategory(tab.key)}
               >
+                {tab.icon && <i className={`fa-solid ${tab.icon}`} aria-hidden="true" />}
                 {tab.label}
               </button>
             ))}

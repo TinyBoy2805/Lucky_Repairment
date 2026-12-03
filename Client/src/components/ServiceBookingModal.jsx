@@ -165,7 +165,7 @@ export default function ServiceBookingModal({ service, isOpen, onClose, onSucces
   return (
     <div className="booking-modal-backdrop" onClick={handleClose}>
       <div
-        className="booking-modal"
+        className={`booking-modal${selectedService?.category === 'water' ? ' booking-modal--water' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"

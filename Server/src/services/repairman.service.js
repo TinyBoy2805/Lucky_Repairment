@@ -1,5 +1,6 @@
 import { db } from '../config/firebase.js'
 import { badRequest } from '../utils/http-error.js'
+import { getWalletDebtState } from './wallet.service.js'
 
 // Trạng thái "sẵn sàng nhận đơn" của thợ, lưu trong Realtime Database.
 const availabilityRef = (uid) => db.ref(`availability/${uid}`)
@@ -58,7 +59,11 @@ export async function getRepairmanStats(uid) {
     if (order.status === 'completed') {
       completedOrders += 1
       revenue += Number(order.finalAmount ?? order.totalAmount) || 0
-    } else if (order.status === 'delivering') {
+    } else if (
+      ['on_the_way', 'arrived', 'quoted', 'accepted', 'delivering'].includes(
+        order.status,
+      )
+    ) {
       inProgressOrders += 1
     }
   }
@@ -71,10 +76,14 @@ export async function getRepairmanStats(uid) {
 
     if (request.status === 'done') {
       completedRequests += 1
-    } else if (request.status === 'in_progress') {
+      revenue += Number(request.finalAmount ?? request.quotedAmount ?? request.quote?.total) || 0
+    } else if (['assigned', 'in_progress', 'quoted'].includes(request.status)) {
       inProgressRequests += 1
     }
   }
+
+  // Trạng thái ví: Ví thu nhập, Ví nợ, hạn mức nợ, có bị khóa nhận đơn không.
+  const debt = await getWalletDebtState(uid)
 
   return {
     completedOrders,
@@ -83,5 +92,11 @@ export async function getRepairmanStats(uid) {
     revenue,
     completedRequests,
     inProgressRequests,
+    walletBalance: debt.balance,
+    incomeBalance: debt.incomeBalance,
+    debtBalance: debt.debtBalance,
+    debtLimit: debt.debtLimit,
+    walletLocked: debt.locked,
+    commissionRate: debt.commissionRate,
   }
 }

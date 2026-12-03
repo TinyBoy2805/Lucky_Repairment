@@ -1,10 +1,18 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001'
+// Luôn gọi API cùng host đang mở web (localhost / 127.0.0.1 / IP LAN / tunnel),
+// tránh lỗi CORS và lỗi "localhost" trỏ sai máy khi mở từ điện thoại.
+const defaultApiUrl =
+  typeof window !== 'undefined' && window.location?.hostname
+    ? `${window.location.protocol}//${window.location.hostname}:3001`
+    : 'http://localhost:3001'
+
+const API_URL = import.meta.env.VITE_API_URL ?? defaultApiUrl
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -30,7 +38,11 @@ async function request(path, { method = 'GET', body, token } = {}) {
   const data = await response.json().catch(() => null)
 
   if (!response.ok) {
-    throw new ApiError(response.status, data?.error || 'Có lỗi xảy ra. Vui lòng thử lại.')
+    throw new ApiError(
+      response.status,
+      data?.error || 'Có lỗi xảy ra. Vui lòng thử lại.',
+      data?.code,
+    )
   }
 
   return data

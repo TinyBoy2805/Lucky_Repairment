@@ -18,6 +18,7 @@ import AdminAvailability from './pages/admin/AdminAvailability.jsx'
 import AdminPricing from './pages/admin/AdminPricing.jsx'
 import AdminAssistant from './pages/admin/AdminAssistant.jsx'
 import Repairman from './pages/Repairman.jsx'
+import RepairmanJobDetail from './pages/repairman/JobDetail.jsx'
 
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/payment-success" element={<PaymentResult status="success" />} />
         <Route path="/payment-cancelled" element={<PaymentResult status="cancelled" />} />
+        <Route path="/payment-result" element={<PaymentResult status="success" />} />
 
         {/* Trang cá nhân — yêu cầu đăng nhập */}
         <Route
@@ -123,6 +125,22 @@ export default function App() {
         element={
           <ProtectedRoute allow={['repairman']}>
             <Repairman />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/repairman/requests/:id"
+        element={
+          <ProtectedRoute allow={['repairman']}>
+            <RepairmanJobDetail kind="request" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/repairman/orders/:id"
+        element={
+          <ProtectedRoute allow={['repairman']}>
+            <RepairmanJobDetail kind="order" />
           </ProtectedRoute>
         }
       />

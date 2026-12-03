@@ -100,7 +100,7 @@ export default function Services() {
           <div className="services-tabs">
             <button
               type="button"
-              className={`services-tab ${category === 'all' ? 'is-active' : ''}`}
+              className={`services-tab services-tab--all ${category === 'all' ? 'is-active' : ''}`}
               aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
             >
@@ -109,7 +109,7 @@ export default function Services() {
             </button>
             <button
               type="button"
-              className={`services-tab ${category === 'electric' ? 'is-active' : ''}`}
+              className={`services-tab services-tab--electric ${category === 'electric' ? 'is-active' : ''}`}
               aria-pressed={category === 'electric'}
               onClick={() => setCategory('electric')}
             >
@@ -119,7 +119,7 @@ export default function Services() {
             </button>
             <button
               type="button"
-              className={`services-tab ${category === 'water' ? 'is-active' : ''}`}
+              className={`services-tab services-tab--water ${category === 'water' ? 'is-active' : ''}`}
               aria-pressed={category === 'water'}
               onClick={() => setCategory('water')}
             >
@@ -187,8 +187,10 @@ export default function Services() {
           </div>
         ) : (
           <div className="services-grid">
-            {services.map((srv) => (
-              <article key={srv.id} className="service-card">
+            {services.map((srv) => {
+              const catType = srv.category === 'water' ? 'water' : 'electric'
+              return (
+              <article key={srv.id} className={`service-card service-card--${catType}`}>
                 <Link to={`/services/${srv.id}`} className="service-card__media">
                   <img
                     src={srv.image}
@@ -198,7 +200,7 @@ export default function Services() {
                     decoding="async"
                     onError={(event) => handleImageError(event, srv.category)}
                   />
-                  <span className="service-card__badge">
+                  <span className={`service-card__badge service-card__badge--${catType}`}>
                     <i
                       className={`fa-solid ${CATEGORY_ICON[srv.category] || 'fa-wrench'}`}
                       aria-hidden="true"
@@ -234,7 +236,8 @@ export default function Services() {
                   </button>
                 </div>
               </article>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

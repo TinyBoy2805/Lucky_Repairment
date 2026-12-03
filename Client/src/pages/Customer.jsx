@@ -10,15 +10,35 @@ import { loyaltyApi } from '../lib/loyalty.js'
 import { fmtDate, fmtDateTime, fmtMoney } from '../lib/format.js'
 
 const ORDER_STATUS_LABELS = {
-  pending: { label: 'Chờ xác nhận', cls: 'status--pending', icon: 'fa-clock' },
+  pending: { label: 'Chờ thợ nhận việc', cls: 'status--pending', icon: 'fa-clock' },
   payment_verified: {
     label: 'Đã thanh toán',
     cls: 'status--assigned',
     icon: 'fa-credit-card',
   },
   confirmed: { label: 'Đã xác nhận', cls: 'status--assigned', icon: 'fa-check' },
+  on_the_way: {
+    label: 'Đã có thợ nhận · đang trên đường tới',
+    cls: 'status--in_progress',
+    icon: 'fa-truck-fast',
+  },
+  arrived: {
+    label: 'Thợ đã tới nơi · đang kiểm tra',
+    cls: 'status--in_progress',
+    icon: 'fa-location-dot',
+  },
+  quoted: {
+    label: 'Đã có báo giá · chờ xác nhận',
+    cls: 'status--pending',
+    icon: 'fa-file-invoice-dollar',
+  },
+  accepted: {
+    label: 'Đã đồng ý báo giá',
+    cls: 'status--assigned',
+    icon: 'fa-check',
+  },
   delivering: {
-    label: 'Đang giao & lắp đặt',
+    label: 'Thợ đang trên đường tới',
     cls: 'status--in_progress',
     icon: 'fa-truck-fast',
   },
@@ -339,6 +359,20 @@ export default function Customer() {
                             <i className="fa-solid fa-location-dot" aria-hidden="true" />{' '}
                             {request.address}
                           </p>
+                          {request.repairmanName && (
+                            <p className="req-item__meta">
+                              <i className="fa-solid fa-user-gear" aria-hidden="true" />{' '}
+                              Thợ phụ trách: <strong>{request.repairmanName}</strong>
+                            </p>
+                          )}
+                          {request.quote && (
+                            <p className="req-item__meta">
+                              <i className="fa-solid fa-file-invoice-dollar" aria-hidden="true" />{' '}
+                              Báo giá ({request.quote.type === 'cod' ? 'COD' : 'Online'}):{' '}
+                              <strong>{fmtMoney(request.quote.total)}</strong> ·{' '}
+                              {request.paymentStatus === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
+                            </p>
+                          )}
 
                           <div className="req-item__foot">
                             <span className="req-item__date">

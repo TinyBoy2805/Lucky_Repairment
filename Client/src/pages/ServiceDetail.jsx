@@ -32,8 +32,9 @@ const handleImageError = (event, category) => {
 }
 
 function ServiceCard({ service }) {
+  const catType = service.category === 'water' ? 'water' : 'electric'
   return (
-    <article className="service-card">
+    <article className={`service-card service-card--${catType}`}>
       <Link to={`/services/${service.id}`} className="service-card__media">
         <img
           src={service.image}
@@ -43,7 +44,7 @@ function ServiceCard({ service }) {
           decoding="async"
           onError={(event) => handleImageError(event, service.category)}
         />
-        <span className="service-card__badge">
+        <span className={`service-card__badge service-card__badge--${catType}`}>
           <i
             className={`fa-solid ${CATEGORY_ICON[service.category] || 'fa-wrench'}`}
             aria-hidden="true"
@@ -163,8 +164,10 @@ export default function ServiceDetail() {
     )
   }
 
+  const catType = service.category === 'water' ? 'water' : 'electric'
+
   return (
-    <div className="service-detail">
+    <div className={`service-detail service-detail--${catType}`}>
       <main className="home-container service-detail__body">
         <nav className="breadcrumb" aria-label="Đường dẫn trang">
           <Link to="/services">Dịch vụ</Link>

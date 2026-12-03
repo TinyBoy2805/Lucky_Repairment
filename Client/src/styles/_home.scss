@@ -445,6 +445,14 @@
     color: $navy;
   }
 
+  &__electric {
+    color: $brand;
+  }
+
+  &__water {
+    color: $blue;
+  }
+
   &__desc {
     max-width: 520px;
     margin-bottom: 24px;
@@ -648,6 +656,9 @@
 }
 
 .home-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-height: 40px;
   padding: 7px 16px;
   border: 1px solid $border;
@@ -663,9 +674,28 @@
     border-color $transition,
     color $transition;
 
+  i {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  &--electric i {
+    color: $brand;
+  }
+
+  &--water i {
+    color: $blue;
+  }
+
   &:hover {
     border-color: $border-strong;
     color: $navy;
+  }
+
+  &--water:hover {
+    border-color: $blue-border;
+    background: $blue-soft;
+    color: $blue-ink;
   }
 
   &--active {
@@ -673,10 +703,24 @@
     border-color: $brand;
     color: #fff;
 
+    i {
+      color: #fff;
+    }
+
     &:hover {
       background: $brand-dark;
       border-color: $brand-dark;
       color: #fff;
+    }
+  }
+
+  &--water.home-tab--active {
+    background: $blue;
+    border-color: $blue;
+
+    &:hover {
+      background: $blue-dark;
+      border-color: $blue-dark;
     }
   }
 }
@@ -693,8 +737,12 @@
     box-shadow $transition;
 
   &:hover {
-    border-color: $border-strong;
+    border-color: $brand-border;
     box-shadow: $shadow-sm;
+  }
+
+  &--water:hover {
+    border-color: $blue-border;
   }
 
   &__media {
@@ -725,13 +773,40 @@
     position: absolute;
     top: 10px;
     left: 10px;
-    padding: 3px 8px;
-    border-radius: $radius-xs;
-    background: rgba(28, 25, 23, 0.82);
-    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border: 1px solid $border;
+    border-radius: $radius-pill;
+    background: rgba(255, 255, 255, 0.94);
+    color: $navy;
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
+
+    i {
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    &--electric {
+      border-color: $brand-border;
+      color: $brand-ink;
+
+      i {
+        color: $brand;
+      }
+    }
+
+    &--water {
+      border-color: $blue-border;
+      color: $blue-ink;
+
+      i {
+        color: $blue;
+      }
+    }
   }
 
   &__body {
@@ -762,11 +837,19 @@
     }
   }
 
+  &--water &__title a:hover {
+    color: $blue-dark;
+  }
+
   &__price {
     margin-top: auto;
     font-size: 14px;
     font-weight: 700;
     color: $brand;
+  }
+
+  &--water &__price {
+    color: $blue-dark;
   }
 
   &__actions {
@@ -777,6 +860,16 @@
     .btn {
       flex: 1;
       min-height: 40px;
+    }
+  }
+
+  &--water &__actions .btn--primary {
+    background: $blue;
+    border-color: $blue;
+
+    &:hover {
+      background: $blue-dark;
+      border-color: $blue-dark;
     }
   }
 }

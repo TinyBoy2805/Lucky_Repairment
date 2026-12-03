@@ -5,6 +5,9 @@ import {
   listOrders,
   updateOrderStatus,
   cancelOrder,
+  createOrderQuote,
+  respondOrderQuote,
+  confirmOrderCodPayment,
 } from '../services/order.service.js'
 
 /** POST /api/orders — Đặt hàng mới */
@@ -35,6 +38,24 @@ export const update = asyncHandler(async (req, res) => {
 /** PATCH /api/orders/:id/cancel — Hủy đơn hàng */
 export const cancel = asyncHandler(async (req, res) => {
   const result = await cancelOrder(req.params.id, req.profile)
+  res.json(result)
+})
+
+/** POST /api/orders/:id/quote — Thợ gửi báo giá điện tử sau khi kiểm tra */
+export const createQuote = asyncHandler(async (req, res) => {
+  const order = await createOrderQuote(req.params.id, req.profile, req.body ?? {})
+  res.status(201).json({ order })
+})
+
+/** POST /api/orders/:id/quote/respond — Khách đồng ý/từ chối báo giá */
+export const respondQuote = asyncHandler(async (req, res) => {
+  const result = await respondOrderQuote(req.params.id, req.profile, req.body ?? {})
+  res.json(result)
+})
+
+/** POST /api/orders/:id/cod-pay — Xác nhận đã thanh toán tiền mặt (COD) */
+export const codPay = asyncHandler(async (req, res) => {
+  const result = await confirmOrderCodPayment(req.params.id, req.profile)
   res.json(result)
 })
 

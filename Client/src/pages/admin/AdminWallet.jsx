@@ -8,18 +8,20 @@ import { fmtDateTime, fmtMoney } from '../../lib/format.js'
 const TYPE_LABEL = {
   deposit: 'Nạp tiền',
   withdraw: 'Rút tiền',
-  payment: 'Thanh toán',
+  payment: 'Thanh toán (Online)',
   refund: 'Hoàn tiền',
-  commission: 'Hoa hồng',
+  commission: 'Phí nợ (COD)',
+  debt_payment: 'Trả ví nợ',
 }
 
 const TYPE_OPTIONS = [
   { value: '', label: 'Mọi loại giao dịch' },
   { value: 'deposit', label: 'Nạp tiền' },
   { value: 'withdraw', label: 'Rút tiền' },
-  { value: 'payment', label: 'Thanh toán' },
+  { value: 'payment', label: 'Thanh toán (Online)' },
   { value: 'refund', label: 'Hoàn tiền' },
-  { value: 'commission', label: 'Hoa hồng' },
+  { value: 'commission', label: 'Phí nợ (COD)' },
+  { value: 'debt_payment', label: 'Trả ví nợ' },
 ]
 
 const PAGE_SIZE = 8
@@ -31,10 +33,14 @@ export default function AdminWallet() {
   const [selected, setSelected] = useState(null)
   const [type, setType] = useState('')
   const [txPage, setTxPage] = useState(1)
+  const [depositAmount, setDepositAmount] = useState('')
+  const [depositBusy, setDepositBusy] = useState(false)
+  const [depositError, setDepositError] = useState('')
+  const [depositNotice, setDepositNotice] = useState('')
 
   const walletParams = { search, page, pageSize: PAGE_SIZE }
   const walletKey = buildQuery(walletParams)
-  const { data, loading, error } = useAdminList(
+  const { data, loading, error, reload } = useAdminList(
     () => adminApi.wallet.list(walletParams),
     walletKey,
   )
@@ -60,6 +66,48 @@ export default function AdminWallet() {
     setSelected(wallet)
     setType('')
     setTxPage(1)
+    setDepositAmount('')
+    setDepositError('')
+    setDepositNotice('')
+  }
+
+  const submitDeposit = async (event) => {
+    event.preventDefault()
+    if (!selected) return
+
+    const amount = Number(depositAmount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setDepositError('Vui lòng nhập số tiền nạp hợp lệ.')
+      return
+    }
+
+    setDepositBusy(true)
+    setDepositError('')
+    setDepositNotice('')
+    try {
+      const result = await adminApi.wallet.deposit(selected.uid, amount)
+      const nextWallet = result?.wallet
+      const balance = nextWallet?.balance
+      setSelected((prev) =>
+        prev
+          ? {
+              ...prev,
+              balance: balance ?? prev.balance,
+              incomeBalance: nextWallet?.incomeBalance ?? prev.incomeBalance,
+              debtBalance: nextWallet?.debtBalance ?? prev.debtBalance,
+            }
+          : prev,
+      )
+      setDepositAmount('')
+      setDepositNotice(
+        `Đã nạp ${fmtMoney(amount)}. Thu nhập: ${fmtMoney(nextWallet?.incomeBalance ?? 0)} · Nợ: ${fmtMoney(nextWallet?.debtBalance ?? 0)}.`,
+      )
+      reload()
+    } catch (depositFailure) {
+      setDepositError(depositFailure.message || 'Không nạp được tiền.')
+    } finally {
+      setDepositBusy(false)
+    }
   }
 
   return (
@@ -125,8 +173,17 @@ export default function AdminWallet() {
                     <span className="wallet-item__name">
                       {wallet.name || wallet.uid}
                     </span>
-                    <span className="wallet-item__balance">
-                      {fmtMoney(wallet.balance)}
+                    <span
+                      className={
+                        Number(wallet.debtBalance ?? 0) > 0 && Number(wallet.incomeBalance ?? 0) === 0
+                          ? 'wallet-item__balance is-negative'
+                          : 'wallet-item__balance'
+                      }
+                    >
+                      Thu nhập: {fmtMoney(wallet.incomeBalance ?? wallet.balance ?? 0)}
+                      {Number(wallet.debtBalance ?? 0) > 0
+                        ? ` · Nợ: ${fmtMoney(wallet.debtBalance)}`
+                        : ''}
                     </span>
                   </button>
                 </li>
@@ -173,6 +230,43 @@ export default function AdminWallet() {
             )}
           </div>
 
+          {selected && (
+            <form className="wallet-deposit" onSubmit={submitDeposit} noValidate>
+              <label className="field__label" htmlFor="wallet-deposit-amount">
+                Nạp tiền cho {selected.name || selected.uid}
+              </label>
+              <div className="wallet-deposit__row">
+                <input
+                  id="wallet-deposit-amount"
+                  className="admin-input"
+                  type="number"
+                  min="0"
+                  step="1000"
+                  placeholder="Số tiền (₫)"
+                  value={depositAmount}
+                  onChange={(event) => setDepositAmount(event.target.value)}
+                  disabled={depositBusy}
+                />
+                <button
+                  className="btn btn--primary btn--sm"
+                  type="submit"
+                  disabled={depositBusy}
+                >
+                  <i className="fa-solid fa-plus" aria-hidden="true" />
+                  {depositBusy ? 'Đang nạp…' : 'Nạp tiền'}
+                </button>
+              </div>
+              {depositError && (
+                <span className="field__error" role="alert">
+                  {depositError}
+                </span>
+              )}
+              {depositNotice && (
+                <span className="form__hint">{depositNotice}</span>
+              )}
+            </form>
+          )}
+
           {!selected ? (
             <p className="card__empty">Chọn một ví bên trái để xem giao dịch.</p>
           ) : txError ? (
@@ -191,7 +285,7 @@ export default function AdminWallet() {
                     <strong>{TYPE_LABEL[transaction.type] ?? transaction.type}</strong>
                     <span
                       className={
-                        transaction.type === 'withdraw'
+                        ['withdraw', 'commission'].includes(transaction.type)
                           ? 'req-item__amount is-minus'
                           : 'req-item__amount'
                       }
@@ -202,9 +296,12 @@ export default function AdminWallet() {
                   <div className="req-item__foot">
                     <span className="req-item__date">
                       {fmtDateTime(transaction.createdAt)}
+                      {transaction.note ? ` · ${transaction.note}` : ''}
                     </span>
                     <span className="req-item__date">
-                      Sau: {fmtMoney(transaction.balanceAfter)}
+                      {transaction.incomeBalanceAfter !== undefined
+                        ? `Thu nhập: ${fmtMoney(transaction.incomeBalanceAfter)} · Nợ: ${fmtMoney(transaction.debtBalanceAfter ?? 0)}`
+                        : `Sau: ${fmtMoney(transaction.balanceAfter)}`}
                     </span>
                   </div>
                 </li>

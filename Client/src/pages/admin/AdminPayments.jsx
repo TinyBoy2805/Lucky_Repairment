@@ -8,7 +8,10 @@ import { useAdminList } from '../../lib/useAdminList.js'
 import { fmtDateTime, fmtMoney } from '../../lib/format.js'
 
 const METHOD_LABEL = {
+  cod: 'Tiền mặt (COD)',
   cash: 'Tiền mặt',
+  momo: 'Ví MoMo',
+  stripe: 'Thẻ Stripe',
   ewallet: 'Ví điện tử',
   bank: 'Ngân hàng',
 }
@@ -22,6 +25,9 @@ const STATUS_OPTIONS = [
 
 const METHOD_OPTIONS = [
   { value: '', label: 'Mọi phương thức' },
+  { value: 'cod', label: 'Tiền mặt (COD)' },
+  { value: 'momo', label: 'Ví MoMo' },
+  { value: 'stripe', label: 'Thẻ Stripe' },
   { value: 'cash', label: 'Tiền mặt' },
   { value: 'ewallet', label: 'Ví điện tử' },
   { value: 'bank', label: 'Ngân hàng' },
@@ -160,7 +166,10 @@ export default function AdminPayments() {
                 </div>
 
                 <p className="req-item__meta">
-                  {METHOD_LABEL[payment.method] ?? payment.method} · Đơn #{payment.requestId}
+                  {METHOD_LABEL[payment.method] ?? payment.method} ·{' '}
+                  {payment.targetType === 'wallet_debt'
+                    ? `Nạp ví nợ (${payment.walletUid || payment.repairmanUid || 'thợ'})`
+                    : `Đơn #${payment.requestId}`}
                   {payment.note ? ` · ${payment.note}` : ''}
                 </p>
 

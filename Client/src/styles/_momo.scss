@@ -1,0 +1,43 @@
+@use 'variables' as *;
+
+// Màu thương hiệu MoMo (chỉ dùng cho nút/nhãn thanh toán).
+$momo: #a50064;
+$momo-dark: #82004f;
+$momo-soft: #fdf2f8;
+$momo-border: #fbcfe8;
+
+.btn--momo {
+  background: $momo;
+  color: $white;
+  border: 1px solid $momo;
+
+  &:hover:not(:disabled) {
+    background: $momo-dark;
+    border-color: $momo-dark;
+  }
+}
+
+.momo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: $radius-pill;
+  background: $momo-soft;
+  color: $momo;
+  border: 1px solid $momo-border;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.momo-card {
+  border-top: 3px solid $momo;
+}
+
+.repairman-debt-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

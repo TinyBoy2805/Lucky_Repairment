@@ -89,6 +89,14 @@
     border-color: $border-strong;
   }
 
+  &--electric i {
+    color: $brand;
+  }
+
+  &--water i {
+    color: $blue;
+  }
+
   &.is-active {
     color: $brand-ink;
     background: $brand-soft;
@@ -96,6 +104,16 @@
 
     .services-tab__count {
       color: $brand-dark;
+    }
+  }
+
+  &--water.is-active {
+    color: $blue-ink;
+    background: $blue-soft-strong;
+    border-color: $blue-border;
+
+    .services-tab__count {
+      color: $blue-dark;
     }
   }
 }
@@ -238,8 +256,12 @@
     box-shadow $transition;
 
   &:hover {
-    border-color: $border-strong;
+    border-color: $brand-border;
     box-shadow: $shadow-sm;
+  }
+
+  &--water:hover {
+    border-color: $blue-border;
   }
 
   &__media {
@@ -280,6 +302,15 @@
       font-size: 10px;
       color: $brand;
     }
+
+    &--water {
+      color: $blue-ink;
+      border-color: $blue-border;
+
+      i {
+        color: $blue;
+      }
+    }
   }
 
   &__body {
@@ -309,6 +340,10 @@
     }
   }
 
+  &--water &__title a:hover {
+    color: $blue-dark;
+  }
+
   &__desc {
     display: -webkit-box;
     overflow: hidden;
@@ -332,6 +367,10 @@
     font-size: 15px;
     font-weight: 700;
     color: $brand-ink;
+  }
+
+  &--water &__price {
+    color: $blue-dark;
   }
 
   &__time {
@@ -358,6 +397,16 @@
 
     &--single {
       grid-template-columns: 1fr;
+    }
+  }
+
+  &--water &__actions .btn--primary {
+    background: $blue;
+    border-color: $blue;
+
+    &:hover {
+      background: $blue-dark;
+      border-color: $blue-dark;
     }
   }
 }
@@ -404,6 +453,61 @@
 .service-detail {
   min-height: 60vh;
   background: $bg;
+
+  &--water {
+    .service-hero__tag {
+      color: $blue-ink;
+      background: $blue-soft-strong;
+      border-color: $blue-border;
+
+      i {
+        color: $blue;
+      }
+    }
+
+    .service-chip--accent {
+      background: $blue-soft;
+      border-color: $blue-border;
+
+      i {
+        color: $blue-dark;
+      }
+
+      strong {
+        color: $blue-ink;
+      }
+    }
+
+    .service-chip i,
+    .service-perk i,
+    .service-hotline i {
+      color: $blue;
+    }
+
+    .service-hotline:hover {
+      color: $blue-dark;
+    }
+
+    .service-price-tag {
+      color: $blue-ink;
+      background: $blue-soft-strong;
+    }
+
+    .service-step__num {
+      color: $blue-ink;
+      background: $blue-soft-strong;
+    }
+
+    .service-hero__actions .btn--primary {
+      background: $blue;
+      border-color: $blue;
+
+      &:hover {
+        background: $blue-dark;
+        border-color: $blue-dark;
+      }
+    }
+  }
 }
 
 .service-detail__body {
@@ -1180,6 +1284,29 @@
 
     .alert {
       margin-bottom: 12px;
+    }
+  }
+
+  &--water {
+    .booking-modal__eyebrow,
+    .booking-modal__meta strong {
+      color: $blue-dark;
+    }
+
+    .booking-toggle__btn.is-active {
+      color: $blue-ink;
+      background: $blue-soft-strong;
+      border-color: $blue-border;
+    }
+
+    .booking-form__actions .btn--primary {
+      background: $blue;
+      border-color: $blue;
+
+      &:hover {
+        background: $blue-dark;
+        border-color: $blue-dark;
+      }
     }
   }
 }

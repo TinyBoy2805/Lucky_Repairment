@@ -1,20 +1,45 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import DashboardLayout from '../../layouts/DashboardLayout.jsx'
 import { ordersApi, paymentsApi } from '../../lib/orders.js'
 import { ratingsApi } from '../../lib/ratings.js'
 import { fmtMoney, fmtDate, fmtDateTime } from '../../lib/format.js'
+import {
+  consumeDemoPaymentNotice,
+  demoPaymentNoticeText,
+  rememberDemoPayment,
+} from '../../lib/paymentDemo.js'
 
 const ORDER_STATUS = {
-  pending: { label: 'Chờ xác nhận', cls: 'status--pending', icon: 'fa-clock' },
+  pending: { label: 'Chờ thợ nhận việc', cls: 'status--pending', icon: 'fa-clock' },
   payment_verified: {
     label: 'Đã thanh toán',
     cls: 'status--assigned',
     icon: 'fa-credit-card',
   },
   confirmed: { label: 'Đã xác nhận', cls: 'status--assigned', icon: 'fa-check' },
+  on_the_way: {
+    label: 'Đã có thợ nhận · đang trên đường tới',
+    cls: 'status--in_progress',
+    icon: 'fa-truck-fast',
+  },
+  arrived: {
+    label: 'Thợ đã tới nơi · đang kiểm tra',
+    cls: 'status--in_progress',
+    icon: 'fa-location-dot',
+  },
+  quoted: {
+    label: 'Đã có báo giá · chờ bạn xác nhận',
+    cls: 'status--pending',
+    icon: 'fa-file-invoice-dollar',
+  },
+  accepted: {
+    label: 'Đã đồng ý báo giá',
+    cls: 'status--assigned',
+    icon: 'fa-check',
+  },
   delivering: {
-    label: 'Đang giao & lắp đặt',
+    label: 'Thợ đang trên đường tới',
     cls: 'status--in_progress',
     icon: 'fa-truck-fast',
   },
@@ -24,14 +49,29 @@ const ORDER_STATUS = {
 
 const ORDER_STEPS = [
   'pending',
-  'payment_verified',
-  'confirmed',
-  'delivering',
+  'on_the_way',
+  'arrived',
+  'quoted',
+  'accepted',
   'completed',
 ]
 
+// Đơn cũ (payment_verified/confirmed/delivering) được quy về bước "đang trên đường".
+const STEP_INDEX = {
+  pending: 0,
+  payment_verified: 0,
+  confirmed: 0,
+  on_the_way: 1,
+  delivering: 1,
+  arrived: 2,
+  quoted: 3,
+  accepted: 4,
+  completed: 5,
+}
+
 const PAYMENT_METHOD_LABEL = {
-  cod: 'Thanh toán khi nhận / nghiệm thu (COD)',
+  cod: 'Thanh toán tiền mặt (COD)',
+  online: 'Thanh toán trực tuyến (Online)',
   momo: 'Ví điện tử MoMo (QR)',
   zalopay: 'Ví ZaloPay (QR)',
   stripe: 'Thẻ quốc tế (Stripe)',
@@ -66,6 +106,8 @@ const pickPaymentUrl = (result) =>
 
 export default function OrderDetail() {
   const { id } = useParams()
+  const location = useLocation()
+  const initialMoMo = location.state?.momoResult
   const orderId = decodeURIComponent(id || '')
 
   const [order, setOrder] = useState(null)
@@ -74,8 +116,18 @@ export default function OrderDetail() {
   const [notFound, setNotFound] = useState(false)
 
   const [actionBusy, setActionBusy] = useState('')
-  const [notice, setNotice] = useState('')
-  const [actionError, setActionError] = useState('')
+  const [notice, setNotice] = useState(() =>
+    initialMoMo?.status === 'success'
+      ? `Thanh toán MoMo thành công${initialMoMo.amount ? ` (${fmtMoney(initialMoMo.amount)})` : ''}.`
+      : '',
+  )
+  const [actionError, setActionError] = useState(() =>
+    initialMoMo?.status === 'cancelled' || initialMoMo?.status === 'failed'
+      ? initialMoMo.message || 'Giao dịch MoMo đã bị hủy hoặc chưa hoàn tất.'
+      : '',
+  )
+  // Hình thức thanh toán online khách chọn khi đồng ý báo giá.
+  const [quoteMethod, setQuoteMethod] = useState('momo')
 
   // Đánh giá đơn dịch vụ đã hoàn thành
   const [rating, setRating] = useState(5)
@@ -128,6 +180,44 @@ export default function OrderDetail() {
       cancelled = true
     }
   }, [orderId])
+
+  // Thanh toán demo: hiện thông báo thành công khi khách quay lại trang.
+  useEffect(() => {
+    const demo = consumeDemoPaymentNotice()
+    if (demo) setNotice(demoPaymentNoticeText(demo))
+  }, [])
+
+  // Quay lại từ cổng thanh toán (bfcache): lấy trạng thái mới nhất không cần tải lại trang.
+  useEffect(() => {
+    if (!orderId) return undefined
+    const onPageShow = (event) => {
+      if (!event.persisted) return
+      ordersApi
+        .get(orderId)
+        .then((data) => {
+          if (data?.order) setOrder(data.order)
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [orderId])
+
+  // Tự làm mới ngầm khi đơn đang xử lý.
+  const isTerminalOrder = ['completed', 'cancelled'].includes(order?.status)
+  useEffect(() => {
+    if (!orderId || !order || isTerminalOrder) return undefined
+    const timer = setInterval(() => {
+      ordersApi
+        .get(orderId)
+        .then((data) => {
+          if (data?.order) setOrder(data.order)
+        })
+        .catch(() => {})
+    }, 5000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId, Boolean(order), isTerminalOrder])
 
   // Kiểm tra đơn đã được đánh giá chưa (chỉ với đơn đã hoàn thành).
   useEffect(() => {
@@ -196,6 +286,15 @@ export default function OrderDetail() {
     }
   }
 
+  // Chuyển thẳng trình duyệt sang cổng thanh toán (MoMo/Stripe) bằng payUrl do backend trả về.
+  const openGatewayCheckout = (result) => {
+    const url = pickPaymentUrl(result)
+    if (!url) return false
+    rememberDemoPayment(result)
+    window.location.href = url
+    return true
+  }
+
   const handlePay = async () => {
     if (!order) return
     setActionBusy('pay')
@@ -203,15 +302,13 @@ export default function OrderDetail() {
     setNotice('')
     try {
       const amount = order.finalAmount ?? order.totalAmount ?? 0
+      const method = order.paymentMethod || 'momo'
       const result =
-        order.paymentMethod === 'stripe'
+        method === 'stripe'
           ? await paymentsApi.createStripe(order.id, amount)
           : await paymentsApi.createMoMo(order.id, amount, `Đơn hàng #${order.id}`)
 
-      const url = pickPaymentUrl(result)
-      if (url) {
-        window.location.href = url
-      } else {
+      if (!openGatewayCheckout(result)) {
         setActionError('Không nhận được liên kết thanh toán. Vui lòng thử lại.')
       }
     } catch (payError) {
@@ -221,11 +318,114 @@ export default function OrderDetail() {
     }
   }
 
-  const currentStep = (() => {
-    if (!order) return 0
-    const index = ORDER_STEPS.indexOf(order.status)
-    return index === -1 ? 0 : index
-  })()
+  const handleConfirmCod = async () => {
+    if (!order) return
+    setActionBusy('cod-pay')
+    setNotice('')
+    setActionError('')
+    try {
+      await ordersApi.codPay(order.id)
+      setNotice(
+        'Đã xác nhận thanh toán tiền mặt (COD). Nút hoàn thành bên thợ đã được kích hoạt.',
+      )
+      await loadOrder()
+    } catch (codError) {
+      setActionError(codError?.message || 'Không xác nhận được thanh toán COD.')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  const handlePayDirectQuoteOnline = async () => {
+    if (!order) return
+    setActionBusy(`quote-${quoteMethod}`)
+    setNotice('')
+    setActionError('')
+    try {
+      const amount = Number(
+        order.quote?.total ?? order.finalAmount ?? order.totalAmount ?? 0,
+      )
+      const result =
+        quoteMethod === 'stripe'
+          ? await paymentsApi.createStripe(order.id, amount)
+          : await paymentsApi.createMoMo(
+              order.id,
+              amount,
+              `Thanh toan bao gia don #${order.id}`,
+            )
+
+      if (!openGatewayCheckout(result)) {
+        await loadOrder()
+        setActionError('Không nhận được liên kết thanh toán. Vui lòng thử lại.')
+      }
+    } catch (payError) {
+      setActionError(payError?.message || 'Không tạo được phiên thanh toán.')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  const acceptQuote = async (paymentMethod) => {
+    if (!order) return
+
+    setActionBusy(`quote-${paymentMethod}`)
+    setNotice('')
+    setActionError('')
+    try {
+      await ordersApi.respondQuote(order.id, 'accept', paymentMethod)
+
+      if (paymentMethod === 'cod') {
+        setNotice(
+          'Bạn đã đồng ý báo giá và chọn thanh toán tiền mặt khi thợ hoàn tất.',
+        )
+        await loadOrder()
+        return
+      }
+
+      const amount = Number(
+        order.quote?.total ?? order.finalAmount ?? order.totalAmount ?? 0,
+      )
+      const result =
+        paymentMethod === 'stripe'
+          ? await paymentsApi.createStripe(order.id, amount)
+          : await paymentsApi.createMoMo(
+              order.id,
+              amount,
+              `Thanh toan bao gia don #${order.id}`,
+            )
+
+      if (!openGatewayCheckout(result)) {
+        await loadOrder()
+        setActionError('Không nhận được liên kết thanh toán. Vui lòng thử lại.')
+      }
+    } catch (quoteError) {
+      setActionError(quoteError?.message || 'Không phản hồi được báo giá.')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  const rejectQuote = async () => {
+    if (!order) return
+    if (!window.confirm('Bạn có chắc muốn từ chối báo giá này? Đơn hàng sẽ bị hủy.')) {
+      return
+    }
+
+    setActionBusy('quote-reject')
+    setNotice('')
+    setActionError('')
+    try {
+      const result = await ordersApi.respondQuote(order.id, 'reject')
+      setNotice(result?.message || 'Bạn đã từ chối báo giá. Đơn hàng đã được hủy.')
+      await loadOrder()
+    } catch (quoteError) {
+      setActionError(quoteError?.message || 'Không từ chối được báo giá.')
+    } finally {
+      setActionBusy('')
+    }
+  }
+
+  const currentStep = STEP_INDEX[order?.status] ?? 0
 
   const items = order?.items || []
   const totalAmount = Number(order?.totalAmount) || 0
@@ -233,10 +433,26 @@ export default function OrderDetail() {
   const finalAmount =
     order?.finalAmount ?? Math.max(0, totalAmount - discountAmount)
   const promoCode = order?.promoCode || order?.promo || ''
+  const quote = order?.quote
   const isCancelled = order?.status === 'cancelled'
-  const canCancel = order?.status === 'pending'
+  const isElectronic = ELECTRONIC_METHODS.includes(order?.paymentMethod)
+  const isPaid = order?.paymentStatus === 'paid'
+  const canCancel = [
+    'pending',
+    'payment_verified',
+    'confirmed',
+    'on_the_way',
+    'arrived',
+    'quoted',
+    'accepted',
+  ].includes(order?.status)
+  // Thanh toán online: đơn cũ chưa có báo giá được trả ngay; đơn mới phải
+  // đồng ý báo giá trước rồi mới thanh toán.
   const canPay =
-    order?.status === 'pending' && ELECTRONIC_METHODS.includes(order?.paymentMethod)
+    isElectronic &&
+    !isPaid &&
+    (order?.status === 'accepted' ||
+      (order?.status === 'pending' && !quote))
 
   return (
     <DashboardLayout roleLabel="Khách hàng">
@@ -375,6 +591,183 @@ export default function OrderDetail() {
                 </ul>
               )}
             </section>
+
+            {quote && (
+              <section className="info-card quote-card">
+                <div className="quote-card__head">
+                  <h2 className="info-card__title">Báo giá điện tử</h2>
+                  <span className="quote-card__badge">
+                    {order.status === 'quoted'
+                      ? 'Chờ bạn xác nhận'
+                      : order.status === 'accepted'
+                        ? 'Đã đồng ý'
+                        : 'Báo giá thực tế'}
+                  </span>
+                </div>
+                <p className="quote-card__hint">
+                  Thợ đã kiểm tra tình trạng thực tế và gửi báo giá chi tiết.
+                </p>
+
+                <ul className="quote-items">
+                  {(quote.items || []).map((item, index) => (
+                    <li key={`${item.name}-${index}`} className="quote-item">
+                      <div className="quote-item__info">
+                        <strong>{item.name}</strong>
+                        <span>
+                          {fmtMoney(item.unitPrice)} × {item.quantity}
+                        </span>
+                      </div>
+                      <span className="quote-item__amount">
+                        {fmtMoney(item.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <dl className="info-list">
+                  <div className="info-row">
+                    <dt>Tạm tính báo giá</dt>
+                    <dd>{fmtMoney(quote.subtotal)}</dd>
+                  </div>
+                  {Number(quote.discountAmount) > 0 && (
+                    <div className="info-row">
+                      <dt>Giảm giá</dt>
+                      <dd>-{fmtMoney(quote.discountAmount)}</dd>
+                    </div>
+                  )}
+                  {Number(quote.pointsDiscount) > 0 && (
+                    <div className="info-row">
+                      <dt>Điểm thưởng đã dùng</dt>
+                      <dd>-{fmtMoney(quote.pointsDiscount)}</dd>
+                    </div>
+                  )}
+                  <div className="info-row info-row--total">
+                    <dt>Tổng báo giá</dt>
+                    <dd>{fmtMoney(quote.total)}</dd>
+                  </div>
+                </dl>
+
+                {quote.note && (
+                  <p className="quote-card__note">
+                    <strong>Ghi chú của thợ:</strong> {quote.note}
+                  </p>
+                )}
+
+                {order.status === 'quoted' && !isPaid && (
+                  <div className="quote-actions">
+                    {quote.type === 'online' ? (
+                      <div className="quote-actions__online">
+                        <select
+                          className="admin-select"
+                          value={quoteMethod}
+                          onChange={(event) => setQuoteMethod(event.target.value)}
+                          disabled={Boolean(actionBusy)}
+                          aria-label="Cổng thanh toán online"
+                        >
+                          <option value="momo">Ví MoMo</option>
+                          <option value="stripe">Thẻ quốc tế (Stripe)</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={handlePayDirectQuoteOnline}
+                          disabled={Boolean(actionBusy)}
+                        >
+                          <i className="fa-solid fa-credit-card" aria-hidden="true" />
+                          {actionBusy === `quote-${quoteMethod}`
+                            ? 'Đang chuyển…'
+                            : `Thanh toán Online (${fmtMoney(quote.total)})`}
+                        </button>
+                      </div>
+                    ) : quote.type === 'cod' ? (
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={handleConfirmCod}
+                        disabled={Boolean(actionBusy)}
+                      >
+                        <i className="fa-solid fa-money-bill-wave" aria-hidden="true" />
+                        {actionBusy === 'cod-pay'
+                          ? 'Đang xác nhận…'
+                          : `Xác nhận đã thanh toán tiền mặt (${fmtMoney(quote.total)})`}
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => acceptQuote('cod')}
+                          disabled={Boolean(actionBusy)}
+                        >
+                          <i className="fa-solid fa-money-bill-wave" aria-hidden="true" />
+                          {actionBusy === 'quote-cod'
+                            ? 'Đang xác nhận…'
+                            : 'Đồng ý & trả tiền mặt'}
+                        </button>
+
+                        <div className="quote-actions__online">
+                          <select
+                            className="admin-select"
+                            value={quoteMethod}
+                            onChange={(event) => setQuoteMethod(event.target.value)}
+                            disabled={Boolean(actionBusy)}
+                            aria-label="Cổng thanh toán online"
+                          >
+                            <option value="momo">Ví MoMo</option>
+                            <option value="stripe">Thẻ quốc tế (Stripe)</option>
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn--outline"
+                            onClick={() => acceptQuote(quoteMethod)}
+                            disabled={Boolean(actionBusy)}
+                          >
+                            <i className="fa-solid fa-credit-card" aria-hidden="true" />
+                            {actionBusy === `quote-${quoteMethod}`
+                              ? 'Đang chuyển…'
+                              : 'Đồng ý & thanh toán online'}
+                          </button>
+                        </div>
+                      </>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn btn--danger-ghost"
+                      onClick={rejectQuote}
+                      disabled={Boolean(actionBusy)}
+                    >
+                      <i className="fa-solid fa-xmark" aria-hidden="true" />
+                      {actionBusy === 'quote-reject' ? 'Đang hủy…' : 'Từ chối báo giá'}
+                    </button>
+                  </div>
+                )}
+
+                {(order.status === 'accepted' || (order.status === 'quoted' && isPaid)) &&
+                  (isPaid ? (
+                    <div className="alert alert--success" role="status">
+                      <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                      <span>
+                        {quote.type === 'cod' || order.paymentMethod === 'cod'
+                          ? 'Báo giá đã hoàn tất thanh toán tiền mặt (COD). Đang chờ thợ bấm Hoàn thành.'
+                          : 'Báo giá đã được thanh toán online. Đang chờ thợ bấm Hoàn thành.'}
+                      </span>
+                    </div>
+                  ) : order.paymentMethod === 'cod' ? (
+                    <div className="alert alert--info" role="status">
+                      <i className="fa-solid fa-money-bill-wave" aria-hidden="true" />
+                      <span>
+                        Bạn chọn trả tiền mặt {fmtMoney(quote.total)} khi thợ hoàn tất.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="alert alert--info" role="status">
+                      <i className="fa-solid fa-credit-card" aria-hidden="true" />
+                      <span>Vui lòng hoàn tất thanh toán online để thợ tiến hành.</span>
+                    </div>
+                  ))}
+              </section>
+            )}
 
             <div className="detail-grid">
               <section className="info-card">

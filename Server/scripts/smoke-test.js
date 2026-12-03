@@ -479,19 +479,20 @@ async function main() {
     const orderId = res.data.order?.id
     if (orderId) created.orderIds.push(orderId)
 
-    // Không cấu hình đủ MoMo → chế độ mô phỏng, số tiền vẫn phải lấy từ server.
-    const momoConfigured =
-      process.env.MOMO_PARTNER_CODE &&
-      process.env.MOMO_ACCESS_KEY &&
-      process.env.MOMO_SECRET_KEY
-    if (orderId && !momoConfigured) {
+    // MoMo Sandbox thật: mặc định KHÔNG gọi cổng để tránh tạo giao dịch ngoài ý muốn.
+    // Bật bằng biến môi trường SMOKE_MOMO=1 khi muốn kiểm tra luồng tạo thanh toán thật.
+    if (orderId && process.env.SMOKE_MOMO === '1') {
       res = await api('POST', '/api/payments/momo/create', {
         token: tokens.customer,
         body: { orderId, amount: 1, description: 'Smoke MoMo' },
       })
       check(
-        'MoMo (mô phỏng) dùng số tiền server, bỏ qua amount client',
-        res.status === 200 && res.data?.simulated === true && res.data?.amount === 180000,
+        'MoMo Sandbox dùng số tiền server, bỏ qua amount client',
+        res.status === 200 &&
+          res.data?.simulated === false &&
+          res.data?.amount === 180000 &&
+          typeof res.data?.payUrl === 'string' &&
+          res.data.payUrl.startsWith('https://'),
         res.data,
       )
       const firstPaymentId = res.data?.paymentId
@@ -504,10 +505,14 @@ async function main() {
         })
         check(
           'gọi MoMo lần 2 → dùng lại giao dịch đang mở (không tạo trùng)',
-          res.status === 200 && res.data?.paymentId === firstPaymentId,
+          res.status === 200 &&
+            res.data?.paymentId === firstPaymentId &&
+            res.data?.reused === true,
           res.data,
         )
       }
+    } else if (orderId) {
+      console.log('  - Bỏ qua kiểm tra MoMo Sandbox (đặt SMOKE_MOMO=1 để bật).')
     }
 
     res = await api('POST', '/api/orders', {

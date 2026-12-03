@@ -3,7 +3,13 @@ import Field from '../../components/Field.jsx'
 import { adminApi } from '../../lib/admin.js'
 import { fmtDateTime } from '../../lib/format.js'
 
-const emptyForm = { commissionRate: '', minServiceFee: '', currency: 'VND', note: '' }
+const emptyForm = {
+  commissionRate: '',
+  minServiceFee: '',
+  debtLimit: '',
+  currency: 'VND',
+  note: '',
+}
 
 export default function AdminPricing() {
   const [form, setForm] = useState(emptyForm)
@@ -21,6 +27,7 @@ export default function AdminPricing() {
         setForm({
           commissionRate: String(pricing.commissionRate ?? ''),
           minServiceFee: String(pricing.minServiceFee ?? ''),
+          debtLimit: String(pricing.debtLimit ?? ''),
           currency: pricing.currency ?? 'VND',
           note: pricing.note ?? '',
         })
@@ -44,12 +51,14 @@ export default function AdminPricing() {
       const { pricing } = await adminApi.pricing.update({
         commissionRate: Number(form.commissionRate),
         minServiceFee: Number(form.minServiceFee),
+        debtLimit: Number(form.debtLimit),
         currency: form.currency,
         note: form.note,
       })
       setForm({
         commissionRate: String(pricing.commissionRate),
         minServiceFee: String(pricing.minServiceFee),
+        debtLimit: String(pricing.debtLimit),
         currency: pricing.currency,
         note: pricing.note,
       })
@@ -111,6 +120,20 @@ export default function AdminPricing() {
               value={form.minServiceFee}
               onChange={(event) => update('minServiceFee', event.target.value)}
             />
+
+            <Field
+              id="price-debt-limit"
+              label="Hạn mức nợ tối đa của ví thợ (₫)"
+              type="number"
+              min="0"
+              step="1000"
+              value={form.debtLimit}
+              onChange={(event) => update('debtLimit', event.target.value)}
+            />
+            <p className="form__hint">
+              Ví thợ được phép âm tới mức này; chạm hạn mức sẽ khóa nhận đơn mới
+              cho tới khi nạp tiền.
+            </p>
 
             <div className="field">
               <label htmlFor="price-currency">Đơn vị tiền tệ</label>
